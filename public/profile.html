@@ -3,19 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>我的 - 卡密核销中心</title>
+<title data-i18n="title.profile">我的 - 卡密核销中心</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <div class="wrap top-in">
-    <div class="logo">卡密<b>核销中心</b></div>
+    <div class="logo" data-i18n-html="common.logo">卡密<b>核销中心</b></div>
     <nav>
-      <a href="index.html">首页</a>
-      <a href="redeem.html">核销卡密</a>
-      <a href="records.html">记录</a>
-      <a href="profile.html" class="on">我的</a>
-      <a href="admin.html" id="adminNav" style="display:none">后台管理</a>
+      <a href="index.html" data-i18n="nav.home">首页</a>
+      <a href="redeem.html" data-i18n="nav.redeem">核销卡密</a>
+      <a href="records.html" data-i18n="nav.records">记录</a>
+      <a href="profile.html" class="on" data-i18n="nav.me">我的</a>
+      <a href="admin.html" id="adminNav" style="display:none" data-i18n="nav.admin">后台管理</a>
+      <button class="btn small" id="langBtn" onclick="toggleLang()" style="margin-left:26px">EN</button>
     </nav>
   </div>
 </header>
@@ -24,19 +25,19 @@
   <!-- 未登录: 登录 / 注册 -->
   <div class="panel" id="authPanel">
     <div class="tabs">
-      <button class="tab on" id="tabLogin" onclick="showTab('login')">登录</button>
-      <button class="tab" id="tabRegister" onclick="showTab('register')">注册</button>
+      <button class="tab on" id="tabLogin" onclick="showTab('login')" data-i18n="profile.tabLogin">登录</button>
+      <button class="tab" id="tabRegister" onclick="showTab('register')" data-i18n="profile.tabRegister">注册</button>
     </div>
     <div id="loginBox">
-      <div class="field"><label>用户名</label><input id="loginUser" placeholder="输入用户名" autocomplete="off"></div>
-      <div class="field"><label>密码</label><input id="loginPass" type="password" placeholder="输入密码" onkeydown="if(event.key==='Enter')login()"></div>
-      <button class="btn" onclick="login()">登录</button>
+      <div class="field"><label data-i18n="profile.userLabel">用户名</label><input id="loginUser" data-i18n-ph="profile.userPh" placeholder="输入用户名" autocomplete="off"></div>
+      <div class="field"><label data-i18n="profile.passLabel">密码</label><input id="loginPass" type="password" data-i18n-ph="profile.passPh" placeholder="输入密码" onkeydown="if(event.key==='Enter')login()"></div>
+      <button class="btn" onclick="login()" data-i18n="profile.loginBtn">登录</button>
     </div>
     <div id="registerBox" style="display:none">
-      <div class="field"><label>用户名 (3-20 位)</label><input id="regUser" placeholder="输入用户名" autocomplete="off"></div>
-      <div class="field"><label>密码 (至少 6 位)</label><input id="regPass" type="password" placeholder="输入密码"></div>
-      <div class="field"><label>邀请码 (选填)</label><input id="regInvite" placeholder="有邀请码就填, 没有不填" autocomplete="off"></div>
-      <button class="btn" onclick="register()">注册账号</button>
+      <div class="field"><label data-i18n="profile.regUserLabel">用户名 (3-20 位)</label><input id="regUser" data-i18n-ph="profile.userPh" placeholder="输入用户名" autocomplete="off"></div>
+      <div class="field"><label data-i18n="profile.regPassLabel">密码 (至少 6 位)</label><input id="regPass" type="password" data-i18n-ph="profile.passPh" placeholder="输入密码"></div>
+      <div class="field"><label data-i18n="profile.regInviteLabel">邀请码 (选填)</label><input id="regInvite" data-i18n-ph="profile.regInvitePh" placeholder="有邀请码就填, 没有不填" autocomplete="off"></div>
+      <button class="btn" onclick="register()" data-i18n="profile.regBtn">注册账号</button>
     </div>
     <div class="result" id="authErr"></div>
   </div>
@@ -44,53 +45,54 @@
   <!-- 已登录 -->
   <div id="meArea" style="display:none">
     <div class="stat-grid">
-      <div class="stat"><div class="n" id="meBalance">$0.00</div><div class="t">钱包余额 (USDT)</div></div>
-      <div class="stat"><div class="n" id="meRedeemed">$0.00</div><div class="t">累计已核销</div></div>
-      <div class="stat"><div class="n" id="meWithdrawn">$0.00</div><div class="t">累计已提现</div></div>
-      <div class="stat"><div class="n" id="meCommission">$0.00</div><div class="t">分成金额 (USDT)</div></div>
+      <div class="stat"><div class="n" id="meBalance">$0.00</div><div class="t" data-i18n="profile.statBalance">钱包余额 (USDT)</div></div>
+      <div class="stat"><div class="n" id="meRedeemed">$0.00</div><div class="t" data-i18n="profile.statRedeemed">累计已核销</div></div>
+      <div class="stat"><div class="n" id="meWithdrawn">$0.00</div><div class="t" data-i18n="profile.statWithdrawn">累计已提现</div></div>
+      <div class="stat"><div class="n" id="meCommission">$0.00</div><div class="t" data-i18n="profile.statCommission">分成金额 (USDT)</div></div>
     </div>
 
     <div class="panel">
-      <h2>我的邀请码</h2>
-      <div class="sub">把邀请码发给朋友, 注册时填你的邀请码</div>
+      <h2 data-i18n="profile.inviteTitle">我的邀请码</h2>
+      <div class="sub" data-i18n="profile.inviteSub">把邀请码发给朋友, 注册时填你的邀请码</div>
       <div style="display:flex;gap:10px;align-items:center">
         <span id="meInviteCode" style="font-size:30px;font-weight:800;color:var(--gold);letter-spacing:4px;font-family:ui-monospace,Menlo,monospace">------</span>
-        <button class="btn small" onclick="copyInvite()">复制邀请码</button>
+        <button class="btn small" onclick="copyInvite()" data-i18n="profile.copyInvite">复制邀请码</button>
       </div>
       <div class="sub" id="invitedByLine" style="margin-top:10px"></div>
-      <div style="margin-top:14px"><button class="btn small ghost" onclick="logout()">退出登录</button></div>
+      <div style="margin-top:14px"><button class="btn small ghost" onclick="logout()" data-i18n="profile.logout">退出登录</button></div>
     </div>
 
     <div class="panel">
-      <h2>钱包地址 (提现用)</h2>
-      <div class="sub">注意核对钱包地址，钱包地址错误本站概不负责</div>
-      <div class="field"><input id="walletAddr" placeholder="输入钱包地址" autocomplete="off" spellcheck="false"></div>
-      <button class="btn small" onclick="saveWallet()">保存钱包地址</button>
+      <h2 data-i18n="profile.walletTitle">钱包地址 (提现用)</h2>
+      <div class="sub" data-i18n="profile.walletWarn">注意核对钱包地址，钱包地址错误本站概不负责</div>
+      <div class="field"><input id="walletAddr" data-i18n-ph="profile.walletPh" placeholder="输入钱包地址" autocomplete="off" spellcheck="false"></div>
+      <button class="btn small" onclick="saveWallet()" data-i18n="profile.walletSave">保存钱包地址</button>
       <div class="result" id="walletResult"></div>
     </div>
 
     <div class="panel">
-      <h2>提现</h2>
-      <div class="sub">每天只能提现一次, 24 小时内到账 · 提现金额不能超过钱包余额</div>
-      <div class="field"><label>提现金额 (USDT)</label><input id="wdAmount" type="number" min="0" step="0.01" placeholder="输入提现金额"></div>
-      <div class="field"><label>资金密码</label><input id="wdFundPass" type="password" placeholder="默认资金密码 666666"></div>
-      <button class="btn" onclick="withdraw()">提交提现</button>
+      <h2 data-i18n="profile.wdTitle">提现</h2>
+      <div class="sub" data-i18n="profile.wdSub">每天只能提现一次, 24 小时内到账 · 提现金额不能超过钱包余额</div>
+      <div class="field"><label data-i18n="profile.wdAmountLabel">提现金额 (USDT)</label><input id="wdAmount" type="number" min="0" step="0.01" data-i18n-ph="profile.wdAmountPh" placeholder="输入提现金额"></div>
+      <div class="field"><label data-i18n="profile.wdFundLabel">资金密码</label><input id="wdFundPass" type="password" data-i18n-ph="profile.wdFundPh" placeholder="默认资金密码 666666"></div>
+      <button class="btn" onclick="withdraw()" data-i18n="profile.wdBtn">提交提现</button>
       <div class="result" id="wdResult"></div>
     </div>
 
     <div class="panel">
-      <h2>修改资金密码</h2>
-      <div class="sub">资金密码只用于提现, 默认 666666</div>
-      <div class="field"><input id="fpOld" type="password" placeholder="旧资金密码"></div>
-      <div class="field"><input id="fpNew" type="password" placeholder="新资金密码 (至少 6 位数字)"></div>
-      <button class="btn small" onclick="changeFundPass()">修改资金密码</button>
+      <h2 data-i18n="profile.fundTitle">修改资金密码</h2>
+      <div class="sub" data-i18n="profile.fundSub">资金密码只用于提现, 默认 666666</div>
+      <div class="field"><input id="fpOld" type="password" data-i18n-ph="profile.fundOldPh" placeholder="旧资金密码"></div>
+      <div class="field"><input id="fpNew" type="password" data-i18n-ph="profile.fundNewPh" placeholder="新资金密码 (至少 6 位数字)"></div>
+      <button class="btn small" onclick="changeFundPass()" data-i18n="profile.fundBtn">修改资金密码</button>
       <div class="result" id="fpResult"></div>
     </div>
   </div>
 </div>
 
-<footer>卡密核销中心 · 请妥善保管您的卡号与卡密</footer>
+<footer data-i18n="footer.main">卡密核销中心 · 请妥善保管您的卡号与卡密</footer>
 
+<script src="i18n.js"></script>
 <script>
 let token = localStorage.getItem('userToken') || '';
 if (localStorage.getItem('isAdmin') === '1') document.getElementById('adminNav').style.display = '';
@@ -135,23 +137,23 @@ async function loadMe() {
   $('meCommission').textContent = money(d.commissionTotal || 0);
   $('meInviteCode').textContent = d.inviteCode;
   $('walletAddr').value = d.walletAddress || '';
-  $('invitedByLine').textContent = d.invitedBy ? '我是通过邀请码注册的, 邀请人: ' + d.invitedBy : '';
+  $('invitedByLine').textContent = d.invitedBy ? t('profile.invitedBy', { name: d.invitedBy }) : '';
 }
-function copyInvite() { navigator.clipboard.writeText($('meInviteCode').textContent).then(() => alert('邀请码已复制: ' + $('meInviteCode').textContent)); }
+function copyInvite() { navigator.clipboard.writeText($('meInviteCode').textContent).then(() => alert(t('profile.inviteCopied', { code: $('meInviteCode').textContent }))); }
 
 async function saveWallet() {
   const r = await fetch('/api/me/wallet', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': token }, body: JSON.stringify({ address: $('walletAddr').value }) });
   const d = await r.json();
   const el = $('walletResult');
   el.className = 'result ' + (d.ok ? 'ok' : 'err');
-  el.textContent = d.ok ? '钱包地址已保存' : d.error;
+  el.textContent = d.ok ? t('profile.walletSaved') : d.error;
 }
 async function withdraw() {
   const r = await fetch('/api/me/withdraw', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': token }, body: JSON.stringify({ amount: $('wdAmount').value, fundPassword: $('wdFundPass').value }) });
   const d = await r.json();
   const el = $('wdResult');
   el.className = 'result ' + (d.ok ? 'ok' : 'err');
-  el.textContent = d.ok ? `提现申请已提交: $${Number(d.withdrawal.amount).toLocaleString()}, 24 小时内到账到 ${d.withdrawal.address} · 当前余额 ${money(d.balance)}` : d.error;
+  el.textContent = d.ok ? t('profile.wdOk', { amount: '$' + Number(d.withdrawal.amount).toLocaleString(), address: d.withdrawal.address, balance: money(d.balance) }) : d.error;
   if (d.ok) loadMe();
 }
 async function changeFundPass() {
@@ -159,10 +161,12 @@ async function changeFundPass() {
   const d = await r.json();
   const el = $('fpResult');
   el.className = 'result ' + (d.ok ? 'ok' : 'err');
-  el.textContent = d.ok ? '资金密码已修改' : d.error;
+  el.textContent = d.ok ? t('profile.fundOk') : d.error;
 }
 
 if (token) loadMe();
+// 语言切换后: 邀请人那行按新语言重渲染
+window.onLangChange = function () { if (token) loadMe(); };
 </script>
 </body>
 </html>

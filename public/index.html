@@ -3,53 +3,54 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>卡密核销中心</title>
+<title data-i18n="title.index">卡密核销中心</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <div class="wrap top-in">
-    <div class="logo">卡密<b>核销中心</b></div>
+    <div class="logo" data-i18n-html="common.logo">卡密<b>核销中心</b></div>
     <nav>
-      <a href="index.html" class="on">首页</a>
-      <a href="redeem.html">核销卡密</a>
-      <a href="records.html">记录</a>
-      <a href="profile.html">我的</a>
-      <a href="admin.html" id="adminNav" style="display:none">后台管理</a>
+      <a href="index.html" class="on" data-i18n="nav.home">首页</a>
+      <a href="redeem.html" data-i18n="nav.redeem">核销卡密</a>
+      <a href="records.html" data-i18n="nav.records">记录</a>
+      <a href="profile.html" data-i18n="nav.me">我的</a>
+      <a href="admin.html" id="adminNav" style="display:none" data-i18n="nav.admin">后台管理</a>
+      <button class="btn small" id="langBtn" onclick="toggleLang()" style="margin-left:26px">EN</button>
     </nav>
   </div>
 </header>
 
 <div class="wrap">
   <section class="hero">
-    <div class="label">全平台累计核销金额</div>
-    <div class="live"><i></i>实时增长中</div>
+    <div class="label" data-i18n="index.hero.label">全平台累计核销金额</div>
+    <div class="live"><i></i><span data-i18n="index.hero.live">实时增长中</span></div>
     <div class="total"><small>$</small><span id="total">0.00</span></div>
-    <div class="rate">每小时核销约 <b>$100,000</b> · 平均每秒约 <b>$27.78</b></div>
+    <div class="rate" data-i18n-html="index.hero.rate">每小时核销约 <b>$100,000</b> · 平均每秒约 <b>$27.78</b></div>
   </section>
 
   <div class="panel">
-    <h2>选择核销金额</h2>
-    <div class="sub">点击金额, 进入核销页输入卡号和卡密</div>
+    <h2 data-i18n="index.amounts.title">选择核销金额</h2>
+    <div class="sub" data-i18n="index.amounts.sub">点击金额, 进入核销页输入卡号和卡密</div>
     <div class="amounts" id="amounts"></div>
   </div>
 
   <div class="panel" style="text-align:center">
-    <h2>站内代理</h2>
-    <div class="sub">开通代理, 获得客户核销金额的 2% 分红</div>
-    <button class="btn small" onclick="showAgent()">联系客服</button>
+    <h2 data-i18n="index.agent.title">站内代理</h2>
+    <div class="sub" data-i18n="index.agent.sub">开通代理, 获得客户核销金额的 2% 分红</div>
+    <button class="btn small" onclick="showAgent()" data-i18n="index.agent.btn">联系客服</button>
   </div>
 
   <div class="panel">
-    <h2>最新核销动态</h2>
-    <div class="sub">全平台实时核销记录</div>
+    <h2 data-i18n="index.feed.title">最新核销动态</h2>
+    <div class="sub" data-i18n="index.feed.sub">全平台实时核销记录</div>
     <ul class="feed" id="feed"></ul>
   </div>
 
   <div class="panel">
-    <h2>核销规则</h2>
+    <h2 data-i18n="index.rules.title">核销规则</h2>
     <button class="btn small" id="ruleBtn" onclick="toggleRules()">查看核销规则</button>
-    <div class="sub" id="ruleSummary" style="display:none;line-height:2;margin-top:14px">
+    <div class="sub" id="ruleSummary" style="display:none;line-height:2;margin-top:14px" data-i18n-html="index.rules.body">
       · 20$ 及以下: 一次到账, 扣 4% 手续费, 实到 96%<br>
       · 100$ 及以上: 分 4 次, 每天 1 次, 每次到账 24%, 4 次共 96%<br>
       · 100$ 及以上每天只能核销 1 次, 每天 0 点刷新<br><br>
@@ -66,20 +67,21 @@
   </div>
 </div>
 
-<footer>卡密核销中心 · 请妥善保管您的卡号与卡密</footer>
+<footer data-i18n="footer.main">卡密核销中心 · 请妥善保管您的卡号与卡密</footer>
 
 <div id="agentModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:50" onclick="if(event.target===this)hideAgent()">
   <div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px;text-align:center;max-width:320px;margin:120px auto 0">
-    <h2 style="margin-bottom:6px">联系客服</h2>
-    <div class="sub">复制客服号联系开通代理</div>
+    <h2 style="margin-bottom:6px" data-i18n="index.agentModal.title">联系客服</h2>
+    <div class="sub" data-i18n="index.agentModal.sub">复制客服号联系开通代理</div>
     <div style="font-size:26px;font-weight:800;color:var(--gold);letter-spacing:1px;margin:12px 0">@Aurejayz</div>
-    <div class="sub">代理分红: 客户核销金额的 2%</div>
-    <button class="btn small" onclick="copyAgent()">复制 @Aurejayz</button>
-    <button class="btn small ghost" onclick="hideAgent()" style="margin-left:8px">关闭</button>
+    <div class="sub" data-i18n="index.agentModal.commission">代理分红: 客户核销金额的 2%</div>
+    <button class="btn small" onclick="copyAgent()" data-i18n="index.agentModal.copy">复制 @Aurejayz</button>
+    <button class="btn small ghost" onclick="hideAgent()" style="margin-left:8px" data-i18n="index.agentModal.close">关闭</button>
     <div class="result" id="agentCopied"></div>
   </div>
 </div>
 
+<script src="i18n.js"></script>
 <script>
 const AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000, 30000, 50000, 100000];
 const NORMAL_AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000];
@@ -92,7 +94,7 @@ function amountBtn(a) {
   b.onclick = () => location.href = 'redeem.html?amount=' + a;
   return b;
 }
-[['普通区', NORMAL_AMOUNTS], ['高级区', VIP_AMOUNTS]].forEach(([label, list]) => {
+[[t('common.tierNormal'), NORMAL_AMOUNTS], [t('common.tierVip'), VIP_AMOUNTS]].forEach(([label, list]) => {
   const h = document.createElement('div');
   h.textContent = label;
   h.style.cssText = 'grid-column: 1 / -1; color: var(--muted); font-size: 14px; letter-spacing: 2px; margin-top: 6px;';
@@ -106,8 +108,9 @@ function toggleRules() {
   const b = document.getElementById('ruleBtn');
   const show = s.style.display === 'none';
   s.style.display = show ? 'block' : 'none';
-  b.textContent = show ? '收起核销规则' : '查看核销规则';
+  b.textContent = show ? t('index.rules.hide') : t('index.rules.show');
 }
+document.getElementById('ruleBtn').textContent = t('index.rules.show');
 function showAgent() { document.getElementById('agentModal').style.display = 'block'; }
 function hideAgent() {
   document.getElementById('agentModal').style.display = 'none';
@@ -117,7 +120,7 @@ function hideAgent() {
 function copyAgent() {
   navigator.clipboard.writeText('@Aurejayz').then(() => {
     const el = document.getElementById('agentCopied');
-    el.className = 'result ok'; el.textContent = '已复制 @Aurejayz';
+    el.className = 'result ok'; el.textContent = t('index.agentModal.copied');
   });
 }
 let total = 0, shown = 0;
@@ -132,9 +135,9 @@ requestAnimationFrame(tick);
 
 function timeAgo(ts) {
   const s = Math.floor((Date.now() - ts) / 1000);
-  if (s < 60) return s + ' 秒前';
-  if (s < 3600) return Math.floor(s / 60) + ' 分钟前';
-  return Math.floor(s / 3600) + ' 小时前';
+  if (s < 60) return t('index.feed.secAgo', { n: s });
+  if (s < 3600) return t('index.feed.minAgo', { n: Math.floor(s / 60) });
+  return t('index.feed.hourAgo', { n: Math.floor(s / 3600) });
 }
 async function load() {
   try {
@@ -142,12 +145,18 @@ async function load() {
     const d = await r.json();
     total = d.total;
     document.getElementById('feed').innerHTML = d.feed.map(f =>
-      `<li><span class="mono">${f.cardNoMasked}</span><span>核销 $${f.amount.toLocaleString()} · 到账 <span class="amt">$${f.credited.toLocaleString()}</span></span><span class="time">${timeAgo(f.at)}</span></li>`
+      `<li><span class="mono">${f.cardNoMasked}</span><span>${t('index.feed.item', { amount: '$' + f.amount.toLocaleString(), credited: '$' + f.credited.toLocaleString() })}</span><span class="time">${timeAgo(f.at)}</span></li>`
     ).join('');
   } catch (e) { /* 网络失败时保持旧数据 */ }
 }
 load();
 setInterval(load, 3000);
+// 语言切换后: 规则按钮按当前展开状态重设文字, 动态列表按新语言重渲染
+window.onLangChange = function () {
+  const s = document.getElementById('ruleSummary');
+  document.getElementById('ruleBtn').textContent = s.style.display === 'none' ? t('index.rules.show') : t('index.rules.hide');
+  load();
+};
 </script>
 </body>
 </html>

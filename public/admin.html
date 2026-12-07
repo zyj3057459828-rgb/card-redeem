@@ -3,19 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>后台管理 - 卡密核销中心</title>
+<title data-i18n="title.admin">后台管理 - 卡密核销中心</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <div class="wrap top-in">
-    <div class="logo">卡密<b>核销中心</b></div>
+    <div class="logo" data-i18n-html="common.logo">卡密<b>核销中心</b></div>
     <nav>
-      <a href="index.html">首页</a>
-      <a href="redeem.html">核销卡密</a>
-      <a href="records.html">记录</a>
-      <a href="profile.html">我的</a>
-      <a href="admin.html" id="adminNav" class="on" style="display:none">后台管理</a>
+      <a href="index.html" data-i18n="nav.home">首页</a>
+      <a href="redeem.html" data-i18n="nav.redeem">核销卡密</a>
+      <a href="records.html" data-i18n="nav.records">记录</a>
+      <a href="profile.html" data-i18n="nav.me">我的</a>
+      <a href="admin.html" id="adminNav" class="on" style="display:none" data-i18n="nav.admin">后台管理</a>
+      <button class="btn small" id="langBtn" onclick="toggleLang()" style="margin-left:26px">EN</button>
     </nav>
   </div>
 </header>
@@ -23,84 +24,84 @@
 <div class="wrap">
   <!-- 非管理员: 看不到后台内容 -->
   <div class="panel" id="noAccess" style="display:none">
-    <h2>只有管理员账号可以访问后台</h2>
-    <div class="sub">请先用管理员账号登录</div>
-    <button class="btn small" onclick="location.href='profile.html'">去登录</button>
-    <button class="btn small ghost" onclick="location.href='index.html'">返回首页</button>
+    <h2 data-i18n="admin.noAccessTitle">只有管理员账号可以访问后台</h2>
+    <div class="sub" data-i18n="admin.noAccessSub">请先用管理员账号登录</div>
+    <button class="btn small" onclick="location.href='profile.html'" data-i18n="admin.noAccessLogin">去登录</button>
+    <button class="btn small ghost" onclick="location.href='index.html'" data-i18n="admin.noAccessHome">返回首页</button>
   </div>
 
   <!-- 管理区 (仅管理员账号可见) -->
   <div id="adminArea" style="display:none">
     <div class="stat-grid">
-      <div class="stat"><div class="n" id="stTotal">0</div><div class="t">卡总数</div></div>
-      <div class="stat"><div class="n" id="stUnused">0</div><div class="t">未使用</div></div>
-      <div class="stat"><div class="n" id="stPartial">0</div><div class="t">核销中 (分期)</div></div>
-      <div class="stat"><div class="n" id="stUsed">0</div><div class="t">已核销完</div></div>
+      <div class="stat"><div class="n" id="stTotal">0</div><div class="t" data-i18n="admin.statTotal">卡总数</div></div>
+      <div class="stat"><div class="n" id="stUnused">0</div><div class="t" data-i18n="admin.statUnused">未使用</div></div>
+      <div class="stat"><div class="n" id="stPartial">0</div><div class="t" data-i18n="admin.statPartial">核销中 (分期)</div></div>
+      <div class="stat"><div class="n" id="stUsed">0</div><div class="t" data-i18n="admin.statUsed">已核销完</div></div>
     </div>
 
     <div class="panel">
-      <h2>卡号卡密生成器</h2>
-      <div class="sub">面额与核销档位完全一致: 普通区 $2–$25000, 高级区 $30000 / $50000 / $100000 · 生成后即可在核销页使用</div>
+      <h2 data-i18n="admin.genTitle">卡号卡密生成器</h2>
+      <div class="sub" data-i18n="admin.genSub">面额与核销档位完全一致: 普通区 $2–$25000, 高级区 $30000 / $50000 / $100000 · 生成后即可在核销页使用</div>
       <div class="row">
-        <div class="field"><label>面额</label><select id="genAmount"></select></div>
-        <div class="field"><label>数量 (1-500)</label><input id="genCount" type="number" value="10" min="1" max="500"></div>
-        <button class="btn small" style="margin-bottom:2px" onclick="generate()">生成</button>
+        <div class="field"><label data-i18n="admin.genAmountLabel">面额</label><select id="genAmount"></select></div>
+        <div class="field"><label data-i18n="admin.genCountLabel">数量 (1-500)</label><input id="genCount" type="number" value="10" min="1" max="500"></div>
+        <button class="btn small" style="margin-bottom:2px" onclick="generate()" data-i18n="admin.genBtn">生成</button>
       </div>
       <div class="result" id="genResult"></div>
       <div id="genActions" style="display:none;margin-top:12px">
-        <button class="btn small" onclick="copyAllGenerated()">复制全部</button>
-        <button class="btn small ghost" onclick="downloadGenerated()">下载 TXT</button>
+        <button class="btn small" onclick="copyAllGenerated()" data-i18n="admin.genCopyAll">复制全部</button>
+        <button class="btn small ghost" onclick="downloadGenerated()" data-i18n="admin.genDownload">下载 TXT</button>
       </div>
     </div>
 
     <div class="panel">
-      <h2>导入已有卡密</h2>
-      <div class="sub">如果你自己已经生成了卡号卡密, 每行一个, 格式: 卡号,卡密,金额 (例如 SW-1234-5678-9012,ABCD-EFGH-IJKL-MNOP,100)</div>
+      <h2 data-i18n="admin.importTitle">导入已有卡密</h2>
+      <div class="sub" data-i18n="admin.importSub">如果你自己已经生成了卡号卡密, 每行一个, 格式: 卡号,卡密,金额 (例如 SW-1234-5678-9012,ABCD-EFGH-IJKL-MNOP,100)</div>
       <div class="field"><textarea id="importText" rows="4" placeholder="SW-0001-0002-0003,ABCD-EFGH-IJKL-MNOP,100"></textarea></div>
-      <button class="btn small" onclick="importCards()">导入</button>
+      <button class="btn small" onclick="importCards()" data-i18n="admin.importBtn">导入</button>
       <div class="result" id="importResult"></div>
     </div>
 
     <div class="panel">
-      <h2>卡密列表</h2>
+      <h2 data-i18n="admin.cardsTitle">卡密列表</h2>
       <div class="row" style="margin-bottom:14px">
-        <div class="field"><input id="q" placeholder="搜索卡号 / 卡密" oninput="loadCards()"></div>
-        <button class="btn small" style="margin-bottom:2px" onclick="loadCards()">刷新</button>
+        <div class="field"><input id="q" data-i18n-ph="admin.cardsSearchPh" placeholder="搜索卡号 / 卡密" oninput="loadCards()"></div>
+        <button class="btn small" style="margin-bottom:2px" onclick="loadCards()" data-i18n="admin.cardsRefresh">刷新</button>
       </div>
       <div style="overflow-x:auto">
       <table>
-        <thead><tr><th>卡号</th><th>卡密</th><th>面额</th><th>状态</th><th>已核销</th><th>到账</th><th>创建时间</th><th></th></tr></thead>
+        <thead><tr><th data-i18n="admin.thCardNo">卡号</th><th data-i18n="admin.thCardCode">卡密</th><th data-i18n="admin.thAmount">面额</th><th data-i18n="admin.thStatus">状态</th><th data-i18n="admin.thRedeemed">已核销</th><th data-i18n="admin.thCredited">到账</th><th data-i18n="admin.thCreated">创建时间</th><th></th></tr></thead>
         <tbody id="cardRows"></tbody>
       </table>
       </div>
     </div>
 
     <div class="panel">
-      <h2>核销记录</h2>
+      <h2 data-i18n="admin.recTitle">核销记录</h2>
       <div style="overflow-x:auto">
       <table>
-        <thead><tr><th>卡号</th><th>面额</th><th>第几次</th><th>到账</th><th>时间</th></tr></thead>
+        <thead><tr><th data-i18n="admin.thCardNo">卡号</th><th data-i18n="admin.thAmount">面额</th><th data-i18n="records.thInstallment">第几次</th><th data-i18n="admin.thCredited">到账</th><th data-i18n="records.thTime">时间</th></tr></thead>
         <tbody id="recRows"></tbody>
       </table>
       </div>
     </div>
 
     <div class="panel">
-      <h2>用户列表</h2>
+      <h2 data-i18n="admin.usersTitle">用户列表</h2>
       <div style="overflow-x:auto">
       <table>
-        <thead><tr><th>用户名</th><th>邀请码</th><th>邀请人</th><th>邀请人数</th><th>代理</th><th>分成金额</th><th>余额</th><th>累计核销</th><th>钱包地址</th><th>注册时间</th><th>状态</th><th>操作</th></tr></thead>
+        <thead><tr><th data-i18n="admin.thUsername">用户名</th><th data-i18n="admin.thInviteCode">邀请码</th><th data-i18n="admin.thInvitedBy">邀请人</th><th data-i18n="admin.thInvitedCount">邀请人数</th><th data-i18n="admin.thAgent">代理</th><th data-i18n="admin.thCommission">分成金额</th><th data-i18n="admin.thBalance">余额</th><th data-i18n="admin.thTotalRedeemed">累计核销</th><th data-i18n="admin.thWallet">钱包地址</th><th data-i18n="admin.thCreated2">注册时间</th><th data-i18n="admin.thStatus2">状态</th><th data-i18n="admin.thAction">操作</th></tr></thead>
         <tbody id="userRows"></tbody>
       </table>
       </div>
     </div>
 
     <div class="panel">
-      <h2>提现申请</h2>
-      <div class="sub">用户每天只能提现一次, 24 小时内到账; 收到 USDT 后点“确认已到账”</div>
+      <h2 data-i18n="admin.wdTitle">提现申请</h2>
+      <div class="sub" data-i18n="admin.wdSub">用户每天只能提现一次, 24 小时内到账; 收到 USDT 后点“确认已到账”</div>
       <div style="overflow-x:auto">
       <table>
-        <thead><tr><th>用户名</th><th>金额</th><th>提现地址</th><th>状态</th><th>申请时间</th><th></th></tr></thead>
+        <thead><tr><th data-i18n="admin.wdThUsername">用户名</th><th data-i18n="admin.wdThAmount">金额</th><th data-i18n="admin.wdThAddress">提现地址</th><th data-i18n="admin.wdThStatus">状态</th><th data-i18n="admin.wdThTime">申请时间</th><th></th></tr></thead>
         <tbody id="wdRows"></tbody>
       </table>
       </div>
@@ -108,14 +109,15 @@
   </div>
 </div>
 
-<footer>卡密核销中心 · 后台仅供管理员使用</footer>
+<footer data-i18n="footer.admin">卡密核销中心 · 后台仅供管理员使用</footer>
 
+<script src="i18n.js"></script>
 <script>
 const AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000, 30000, 50000, 100000];
 const NORMAL_AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000];
 const VIP_AMOUNTS = [30000, 50000, 100000];
 const sel = document.getElementById('genAmount');
-[['普通区', NORMAL_AMOUNTS], ['高级区', VIP_AMOUNTS]].forEach(([label, list]) => {
+[[t('common.tierNormal'), NORMAL_AMOUNTS], [t('common.tierVip'), VIP_AMOUNTS]].forEach(([label, list]) => {
   const g = document.createElement('optgroup');
   g.label = label;
   list.forEach(a => { const o = document.createElement('option'); o.value = a; o.textContent = '$' + a.toLocaleString(); g.appendChild(o); });
@@ -141,8 +143,8 @@ async function checkAdmin() {
 }
 checkAdmin();
 
-const statusTag = s => s === 'unused' ? '<span class="tag unused">未使用</span>' : s === 'partial' ? '<span class="tag partial">核销中</span>' : '<span class="tag used">已核销完</span>';
-const fmtTime = ts => new Date(ts).toLocaleString('zh-CN', { hour12: false });
+const statusTag = s => s === 'unused' ? '<span class="tag unused">' + t('admin.statusUnused') + '</span>' : s === 'partial' ? '<span class="tag partial">' + t('admin.statusPartial') + '</span>' : '<span class="tag used">' + t('admin.statusUsed') + '</span>';
+const fmtTime = ts => new Date(ts).toLocaleString(getLang() === 'en' ? 'en-US' : 'zh-CN', { hour12: false });
 
 async function loadCards() {
   const q = document.getElementById('q').value;
@@ -154,11 +156,11 @@ async function loadCards() {
   document.getElementById('stPartial').textContent = d.partial;
   document.getElementById('stUsed').textContent = d.used;
   document.getElementById('cardRows').innerHTML = d.cards.map(c =>
-    `<tr><td class="mono">${c.no}</td><td class="mono">${c.code}</td><td>$${c.amount.toLocaleString()}</td><td>${statusTag(c.status)}</td><td>${c.redeemedCount}${c.amount >= 100 ? ' / 4' : ' / 1'}</td><td>$${c.creditedTotal.toLocaleString()}</td><td>${fmtTime(c.createdAt)}</td><td><button class="btn small ghost" onclick="copyCard('${c.no}','${c.code}')">复制</button></td></tr>`
-  ).join('') || '<tr><td colspan="8" style="color:var(--muted)">暂无卡密, 先生成一批</td></tr>';
+    `<tr><td class="mono">${c.no}</td><td class="mono">${c.code}</td><td>$${c.amount.toLocaleString()}</td><td>${statusTag(c.status)}</td><td>${c.redeemedCount}${c.amount >= 100 ? ' / 4' : ' / 1'}</td><td>$${c.creditedTotal.toLocaleString()}</td><td>${fmtTime(c.createdAt)}</td><td><button class="btn small ghost" onclick="copyCard('${c.no}','${c.code}')">${t('admin.copy')}</button></td></tr>`
+  ).join('') || '<tr><td colspan="8" style="color:var(--muted)">' + t('admin.cardsEmpty') + '</td></tr>';
   document.getElementById('recRows').innerHTML = d.records.map(x =>
-    `<tr><td class="mono">${x.cardNo}</td><td>$${x.amount.toLocaleString()}</td><td>第 ${x.installment} 次</td><td>$${x.credited.toLocaleString()}</td><td>${fmtTime(x.at)}</td></tr>`
-  ).join('') || '<tr><td colspan="5" style="color:var(--muted)">暂无核销记录</td></tr>';
+    `<tr><td class="mono">${x.cardNo}</td><td>$${x.amount.toLocaleString()}</td><td>${t('records.installment', { n: x.installment })}</td><td>$${x.credited.toLocaleString()}</td><td>${fmtTime(x.at)}</td></tr>`
+  ).join('') || '<tr><td colspan="5" style="color:var(--muted)">' + t('admin.recEmpty') + '</td></tr>';
   loadUsers();
 }
 
@@ -167,11 +169,11 @@ async function loadUsers() {
   const d = await r.json();
   if (!d.ok) return;
   document.getElementById('userRows').innerHTML = d.users.map(u =>
-    `<tr><td>${u.username}</td><td class="mono">${u.inviteCode}</td><td>${u.invitedBy || '-'}</td><td>${u.invitedCount}</td><td>${u.isAgent ? '<span class="tag partial">是</span>' : '否'}</td><td>$${u.commissionTotal.toLocaleString()}</td><td>$${u.balance.toLocaleString()}</td><td>$${u.totalRedeemed.toLocaleString()}</td><td class="mono">${u.walletAddress || '-'}</td><td>${fmtTime(u.createdAt)}</td><td>${u.banned ? '<span class="tag used">已封禁</span>' : '<span class="tag unused">正常</span>'}</td><td>${u.username === 'admin' ? '' : `<button class="btn small ghost" onclick="toggleBan('${u.username}', ${!u.banned})">${u.banned ? '解封' : '封禁'}</button> <button class="btn small ghost" onclick="toggleAgent('${u.username}', ${!u.isAgent})">${u.isAgent ? '取消代理' : '设为代理'}</button>`}</td></tr>`
-  ).join('') || '<tr><td colspan="12" style="color:var(--muted)">暂无注册用户</td></tr>';
+    `<tr><td>${u.username}</td><td class="mono">${u.inviteCode}</td><td>${u.invitedBy || '-'}</td><td>${u.invitedCount}</td><td>${u.isAgent ? '<span class="tag partial">' + t('admin.agentYes') + '</span>' : t('admin.agentNo')}</td><td>$${u.commissionTotal.toLocaleString()}</td><td>$${u.balance.toLocaleString()}</td><td>$${u.totalRedeemed.toLocaleString()}</td><td class="mono">${u.walletAddress || '-'}</td><td>${fmtTime(u.createdAt)}</td><td>${u.banned ? '<span class="tag used">' + t('admin.banned') + '</span>' : '<span class="tag unused">' + t('admin.normal') + '</span>'}</td><td>${u.username === 'admin' ? '' : `<button class="btn small ghost" onclick="toggleBan('${u.username}', ${!u.banned})">${u.banned ? t('admin.unban') : t('admin.ban')}</button> <button class="btn small ghost" onclick="toggleAgent('${u.username}', ${!u.isAgent})">${u.isAgent ? t('admin.unsetAgent') : t('admin.setAgent')}</button>`}</td></tr>`
+  ).join('') || '<tr><td colspan="12" style="color:var(--muted)">' + t('admin.usersEmpty') + '</td></tr>';
   document.getElementById('wdRows').innerHTML = d.withdrawals.map(w =>
-    `<tr><td>${w.username}</td><td>$${w.amount.toLocaleString()}</td><td class="mono">${w.address}</td><td>${w.status === 'completed' ? '<span class="tag used">已到账</span>' : '<span class="tag partial">待处理</span>'}</td><td>${fmtTime(w.at)}</td><td>${w.status === 'pending' ? `<button class="btn small" onclick="completeWd('${w.id}')">确认已到账</button>` : ''}</td></tr>`
-  ).join('') || '<tr><td colspan="6" style="color:var(--muted)">暂无提现申请</td></tr>';
+    `<tr><td>${w.username}</td><td>$${w.amount.toLocaleString()}</td><td class="mono">${w.address}</td><td>${w.status === 'completed' ? '<span class="tag used">' + t('admin.wdArrived') + '</span>' : '<span class="tag partial">' + t('admin.wdPending') + '</span>'}</td><td>${fmtTime(w.at)}</td><td>${w.status === 'pending' ? `<button class="btn small" onclick="completeWd('${w.id}')">${t('admin.wdConfirm')}</button>` : ''}</td></tr>`
+  ).join('') || '<tr><td colspan="6" style="color:var(--muted)">' + t('admin.wdEmpty') + '</td></tr>';
 }
 
 async function completeWd(id) {
@@ -181,21 +183,21 @@ async function completeWd(id) {
 }
 
 async function toggleBan(username, banned) {
-  if (!confirm(banned ? '确定封禁 ' + username + ' 吗? 封禁后该账号无法登录、核销和提现' : '确定解封 ' + username + ' 吗?')) return;
+  if (!confirm(t(banned ? 'admin.banConfirm' : 'admin.unbanConfirm', { name: username }))) return;
   const r = await fetch('/api/admin/ban', { method: 'POST', headers: authHeaders, body: JSON.stringify({ username, banned }) });
   const d = await r.json();
   if (d.ok) loadUsers(); else alert(d.error);
 }
 
 async function toggleAgent(username, isAgent) {
-  if (!confirm(isAgent ? '确定把 ' + username + ' 设为代理吗? 之后他能拿被邀请客户核销金额的 2% 分成' : '确定取消 ' + username + ' 的代理吗? 取消后他不再拿分成')) return;
+  if (!confirm(t(isAgent ? 'admin.setAgentConfirm' : 'admin.unsetAgentConfirm', { name: username }))) return;
   const r = await fetch('/api/admin/agent', { method: 'POST', headers: authHeaders, body: JSON.stringify({ username, isAgent }) });
   const d = await r.json();
   if (d.ok) loadUsers(); else alert(d.error);
 }
 
 function copyCard(no, code) {
-  navigator.clipboard.writeText(no + ' ' + code).then(() => alert('已复制: ' + no + ' ' + code));
+  navigator.clipboard.writeText(no + ' ' + code).then(() => alert(t('admin.genCopyOne', { text: no + ' ' + code })));
 }
 
 async function generate() {
@@ -207,7 +209,7 @@ async function generate() {
   if (!d.ok) { el.className = 'result err'; el.textContent = d.error; return; }
   lastGenerated = d.cards;
   el.className = 'result ok';
-  el.innerHTML = `已生成 ${d.cards.length} 张 $${amount.toLocaleString()} 卡<br>` +
+  el.innerHTML = t('admin.genOk', { count: d.cards.length, amount: '$' + amount.toLocaleString() }) + '<br>' +
     d.cards.map(c => `<span class="mono" style="font-family:ui-monospace,Menlo,monospace">${c.no} &nbsp; ${c.code}</span>`).join('<br>');
   document.getElementById('genActions').style.display = 'block';
   loadCards();
@@ -217,7 +219,7 @@ function generatedText() {
   return lastGenerated.map(c => `${c.no},${c.code},${c.amount}`).join('\n');
 }
 function copyAllGenerated() {
-  navigator.clipboard.writeText(generatedText()).then(() => alert('已复制全部 ' + lastGenerated.length + ' 张卡'));
+  navigator.clipboard.writeText(generatedText()).then(() => alert(t('admin.genCopiedAll', { count: lastGenerated.length })));
 }
 function downloadGenerated() {
   const blob = new Blob([generatedText()], { type: 'text/plain;charset=utf-8' });
@@ -235,9 +237,12 @@ async function importCards() {
   const el = document.getElementById('importResult');
   if (!d.ok) { el.className = 'result err'; el.textContent = d.error; return; }
   el.className = 'result ok';
-  el.textContent = `导入成功 ${d.imported} 张, 失败 ${d.failed} 行` + (d.failed ? ' (面额不在档位内或卡号已存在)' : '');
+  el.textContent = t('admin.importOk', { imported: d.imported, failed: d.failed }) + (d.failed ? t('admin.importFailNote') : '');
   loadCards();
 }
+
+// 语言切换后: 列表按新语言重渲染
+window.onLangChange = function () { loadCards(); };
 </script>
 </body>
 </html>

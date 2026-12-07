@@ -3,45 +3,46 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>记录 - 卡密核销中心</title>
+<title data-i18n="title.records">记录 - 卡密核销中心</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <div class="wrap top-in">
-    <div class="logo">卡密<b>核销中心</b></div>
+    <div class="logo" data-i18n-html="common.logo">卡密<b>核销中心</b></div>
     <nav>
-      <a href="index.html">首页</a>
-      <a href="redeem.html">核销卡密</a>
-      <a href="records.html" class="on">记录</a>
-      <a href="profile.html">我的</a>
-      <a href="admin.html" id="adminNav" style="display:none">后台管理</a>
+      <a href="index.html" data-i18n="nav.home">首页</a>
+      <a href="redeem.html" data-i18n="nav.redeem">核销卡密</a>
+      <a href="records.html" class="on" data-i18n="nav.records">记录</a>
+      <a href="profile.html" data-i18n="nav.me">我的</a>
+      <a href="admin.html" id="adminNav" style="display:none" data-i18n="nav.admin">后台管理</a>
+      <button class="btn small" id="langBtn" onclick="toggleLang()" style="margin-left:26px">EN</button>
     </nav>
   </div>
 </header>
 
 <div class="wrap">
   <div class="panel" id="needLogin" style="display:none">
-    <h2>请先登录</h2>
-    <div class="sub">登录后才能查看你的核销记录和提现记录</div>
-    <button class="btn small" onclick="location.href='profile.html'">去登录 / 注册</button>
+    <h2 data-i18n="records.loginTitle">请先登录</h2>
+    <div class="sub" data-i18n="records.loginSub">登录后才能查看你的核销记录和提现记录</div>
+    <button class="btn small" onclick="location.href='profile.html'" data-i18n="records.loginBtn">去登录 / 注册</button>
   </div>
 
   <div id="recArea" style="display:none">
     <div class="panel">
       <div class="tabs">
-        <button class="tab on" id="tabRedeem" onclick="showTab('redeem')">核销记录</button>
-        <button class="tab" id="tabWithdraw" onclick="showTab('withdraw')">提现记录</button>
+        <button class="tab on" id="tabRedeem" onclick="showTab('redeem')" data-i18n="records.tabRedeem">核销记录</button>
+        <button class="tab" id="tabWithdraw" onclick="showTab('withdraw')" data-i18n="records.tabWithdraw">提现记录</button>
       </div>
       <div id="redeemList" style="overflow-x:auto">
         <table>
-          <thead><tr><th>卡号</th><th>面额</th><th>第几次</th><th>到账</th><th>时间</th></tr></thead>
+          <thead><tr><th data-i18n="records.thCardNo">卡号</th><th data-i18n="records.thAmount">面额</th><th data-i18n="records.thInstallment">第几次</th><th data-i18n="records.thCredited">到账</th><th data-i18n="records.thTime">时间</th></tr></thead>
           <tbody id="redeemRows"></tbody>
         </table>
       </div>
       <div id="withdrawList" style="display:none;overflow-x:auto">
         <table>
-          <thead><tr><th>金额</th><th>提现地址</th><th>状态</th><th>申请时间</th><th>到账时间</th></tr></thead>
+          <thead><tr><th data-i18n="records.thAmount">金额</th><th data-i18n="records.thAddress">提现地址</th><th data-i18n="records.thStatus">状态</th><th data-i18n="records.thApplyTime">申请时间</th><th data-i18n="records.thArriveTime">到账时间</th></tr></thead>
           <tbody id="withdrawRows"></tbody>
         </table>
       </div>
@@ -49,13 +50,14 @@
   </div>
 </div>
 
-<footer>卡密核销中心 · 请妥善保管您的卡号与卡密</footer>
+<footer data-i18n="footer.main">卡密核销中心 · 请妥善保管您的卡号与卡密</footer>
 
+<script src="i18n.js"></script>
 <script>
 const token = localStorage.getItem('userToken') || '';
 if (localStorage.getItem('isAdmin') === '1') document.getElementById('adminNav').style.display = '';
 const $ = id => document.getElementById(id);
-const fmtTime = ts => new Date(ts).toLocaleString('zh-CN', { hour12: false });
+const fmtTime = ts => new Date(ts).toLocaleString(getLang() === 'en' ? 'en-US' : 'zh-CN', { hour12: false });
 function showTab(which) {
   $('tabRedeem').classList.toggle('on', which === 'redeem');
   $('tabWithdraw').classList.toggle('on', which === 'withdraw');
@@ -69,13 +71,15 @@ async function load() {
   if (!d.ok) { $('needLogin').style.display = 'block'; return; }
   $('recArea').style.display = 'block';
   $('redeemRows').innerHTML = d.redeems.map(x =>
-    `<tr><td class="mono">${x.cardNo}</td><td>$${x.amount.toLocaleString()}</td><td>第 ${x.installment} 次</td><td>$${x.credited.toLocaleString()}</td><td>${fmtTime(x.at)}</td></tr>`
-  ).join('') || '<tr><td colspan="5" style="color:var(--muted)">暂无核销记录</td></tr>';
+    `<tr><td class="mono">${x.cardNo}</td><td>$${x.amount.toLocaleString()}</td><td>${t('records.installment', { n: x.installment })}</td><td>$${x.credited.toLocaleString()}</td><td>${fmtTime(x.at)}</td></tr>`
+  ).join('') || '<tr><td colspan="5" style="color:var(--muted)">' + t('records.emptyRedeem') + '</td></tr>';
   $('withdrawRows').innerHTML = d.withdrawals.map(w =>
-    `<tr><td>$${w.amount.toLocaleString()}</td><td class="mono">${w.address}</td><td>${w.status === 'completed' ? '<span class="tag used">已到账</span>' : '<span class="tag partial">处理中 (24小时内到账)</span>'}</td><td>${fmtTime(w.at)}</td><td>${w.completedAt ? fmtTime(w.completedAt) : '-'}</td></tr>`
-  ).join('') || '<tr><td colspan="5" style="color:var(--muted)">暂无提现记录</td></tr>';
+    `<tr><td>$${w.amount.toLocaleString()}</td><td class="mono">${w.address}</td><td>${w.status === 'completed' ? '<span class="tag used">' + t('records.arrived') + '</span>' : '<span class="tag partial">' + t('records.processing') + '</span>'}</td><td>${fmtTime(w.at)}</td><td>${w.completedAt ? fmtTime(w.completedAt) : '-'}</td></tr>`
+  ).join('') || '<tr><td colspan="5" style="color:var(--muted)">' + t('records.emptyWithdraw') + '</td></tr>';
 }
 load();
+// 语言切换后: 表格按新语言重渲染
+window.onLangChange = function () { load(); };
 </script>
 </body>
 </html>

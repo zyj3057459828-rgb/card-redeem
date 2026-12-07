@@ -3,53 +3,55 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>核销卡密 - 卡密核销中心</title>
+<title data-i18n="title.redeem">核销卡密 - 卡密核销中心</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
   <div class="wrap top-in">
-    <div class="logo">卡密<b>核销中心</b></div>
+    <div class="logo" data-i18n-html="common.logo">卡密<b>核销中心</b></div>
     <nav>
-      <a href="index.html">首页</a>
-      <a href="redeem.html" class="on">核销卡密</a>
-      <a href="records.html">记录</a>
-      <a href="profile.html">我的</a>
-      <a href="admin.html" id="adminNav" style="display:none">后台管理</a>
+      <a href="index.html" data-i18n="nav.home">首页</a>
+      <a href="redeem.html" class="on" data-i18n="nav.redeem">核销卡密</a>
+      <a href="records.html" data-i18n="nav.records">记录</a>
+      <a href="profile.html" data-i18n="nav.me">我的</a>
+      <a href="admin.html" id="adminNav" style="display:none" data-i18n="nav.admin">后台管理</a>
+      <button class="btn small" id="langBtn" onclick="toggleLang()" style="margin-left:26px">EN</button>
     </nav>
   </div>
 </header>
 
 <div class="wrap">
   <div class="panel" id="loginNotice" style="display:none">
-    <h2>请先登录</h2>
-    <div class="sub">核销到账会进入你的钱包余额, 需要先登录账号</div>
-    <button class="btn small" onclick="location.href='profile.html'">去登录 / 注册</button>
+    <h2 data-i18n="redeem.login.title">请先登录</h2>
+    <div class="sub" data-i18n="redeem.login.sub">核销到账会进入你的钱包余额, 需要先登录账号</div>
+    <button class="btn small" onclick="location.href='profile.html'" data-i18n="redeem.login.btn">去登录 / 注册</button>
   </div>
 
   <div class="panel">
-    <h2>1 · 选择核销金额</h2>
+    <h2 data-i18n="redeem.step1">1 · 选择核销金额</h2>
     <div class="amounts" id="amounts"></div>
   </div>
 
   <div class="panel" id="formPanel" style="display:none">
-    <h2>2 · 输入卡号与卡密</h2>
-    <div class="sub">当前档位: <b id="curAmount" style="color:var(--gold)">$0</b></div>
+    <h2 data-i18n="redeem.step2">2 · 输入卡号与卡密</h2>
+    <div class="sub"><span data-i18n="redeem.tier">当前档位:</span> <b id="curAmount" style="color:var(--gold)">$0</b></div>
     <div class="field">
-      <label>卡号</label>
-      <input id="cardNo" placeholder="例如 SW-1234-5678-9012" autocomplete="off" spellcheck="false">
+      <label data-i18n="redeem.cardNo">卡号</label>
+      <input id="cardNo" data-i18n-ph="redeem.cardNoPh" placeholder="例如 SW-1234-5678-9012" autocomplete="off" spellcheck="false">
     </div>
     <div class="field">
-      <label>卡密</label>
-      <input id="cardCode" placeholder="例如 ABCD-EFGH-IJKL-MNOP" autocomplete="off" spellcheck="false">
+      <label data-i18n="redeem.cardCode">卡密</label>
+      <input id="cardCode" data-i18n-ph="redeem.cardCodePh" placeholder="例如 ABCD-EFGH-IJKL-MNOP" autocomplete="off" spellcheck="false">
     </div>
-    <button class="btn" id="submitBtn" onclick="redeem()">立即核销</button>
+    <button class="btn" id="submitBtn" onclick="redeem()" data-i18n="redeem.submit">立即核销</button>
     <div class="result" id="result"></div>
   </div>
 </div>
 
-<footer>卡密核销中心 · 请妥善保管您的卡号与卡密</footer>
+<footer data-i18n="footer.main">卡密核销中心 · 请妥善保管您的卡号与卡密</footer>
 
+<script src="i18n.js"></script>
 <script>
 const AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000, 30000, 50000, 100000];
 const NORMAL_AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000];
@@ -64,7 +66,7 @@ function amountBtn(a) {
   b.onclick = () => select(a);
   return b;
 }
-[['普通区', NORMAL_AMOUNTS], ['高级区', VIP_AMOUNTS]].forEach(([label, list]) => {
+[[t('common.tierNormal'), NORMAL_AMOUNTS], [t('common.tierVip'), VIP_AMOUNTS]].forEach(([label, list]) => {
   const h = document.createElement('div');
   h.textContent = label;
   h.style.cssText = 'grid-column: 1 / -1; color: var(--muted); font-size: 14px; letter-spacing: 2px; margin-top: 6px;';
@@ -79,7 +81,7 @@ function select(a) {
   document.getElementById('curAmount').textContent = '$' + a.toLocaleString();
   document.getElementById('result').className = 'result';
   document.getElementById('result').innerHTML = '';
-  document.getElementById('submitBtn').textContent = '立即核销';
+  document.getElementById('submitBtn').textContent = t('redeem.submit');
   document.getElementById('formPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
@@ -87,10 +89,10 @@ async function redeem() {
   const no = document.getElementById('cardNo').value.trim();
   const code = document.getElementById('cardCode').value.trim();
   const res = document.getElementById('result');
-  if (!selected) { res.className = 'result err'; res.innerHTML = '请先选择核销金额'; return; }
-  if (!no || !code) { res.className = 'result err'; res.innerHTML = '请输入卡号和卡密'; return; }
+  if (!selected) { res.className = 'result err'; res.innerHTML = t('redeem.errSelect'); return; }
+  if (!no || !code) { res.className = 'result err'; res.innerHTML = t('redeem.errEmpty'); return; }
   const btn = document.getElementById('submitBtn');
-  btn.disabled = true; btn.textContent = '核销中...';
+  btn.disabled = true; btn.textContent = t('redeem.redeeming');
   try {
     const r = await fetch('/api/redeem', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': localStorage.getItem('userToken') || '' },
@@ -99,7 +101,7 @@ async function redeem() {
     const d = await r.json();
     if (!d.ok) {
       res.className = 'result err';
-      res.innerHTML = '<div class="big red">核销失败</div>' + d.error + (r.status === 401 ? ' <a href="profile.html" style="color:var(--gold)">去登录 / 注册</a>' : '');
+      res.innerHTML = '<div class="big red">' + t('redeem.failTitle') + '</div>' + d.error + (r.status === 401 ? ' <a href="profile.html" style="color:var(--gold)">' + t('redeem.goLogin') + '</a>' : '');
     } else {
       res.className = 'result ok';
       let dots = '';
@@ -107,33 +109,33 @@ async function redeem() {
         dots = '<div class="dots">' + [1, 2, 3, 4].map(i => `<span class="${i <= d.installment ? 'done' : ''}"></span>`).join('') + '</div>';
       }
       res.innerHTML =
-        `<div class="big">核销成功 · 到账 $${d.credited.toLocaleString()}</div>` +
+        `<div class="big">${t('redeem.successTitle', { amount: '$' + d.credited.toLocaleString() })}</div>` +
         dots +
         `${d.installmentLabel}<br>` +
-        `卡面额 $${d.amount.toLocaleString()} · 累计到账 $${d.totalCredited.toLocaleString()} (${d.totalCreditedPct}%)<br>` +
-        `本次到账已进入钱包余额 · 当前余额 $${d.balance.toLocaleString()}<br>` +
+        `${t('redeem.cardFace', { amount: '$' + d.amount.toLocaleString(), credited: '$' + d.totalCredited.toLocaleString(), pct: d.totalCreditedPct })}<br>` +
+        `${t('redeem.balanceLine', { balance: '$' + d.balance.toLocaleString() })}<br>` +
         (d.finished
-          ? '该卡已核销完毕 ✅'
-          : `还可继续核销 ${d.remainingInstallments} 次 · 下次可核销: ${d.nextAvailableAt ? new Date(d.nextAvailableAt).toLocaleString('zh-CN', { hour12: false }) : ''}`) +
+          ? t('redeem.finished')
+          : t('redeem.remaining', { n: d.remainingInstallments, time: d.nextAvailableAt ? new Date(d.nextAvailableAt).toLocaleString(getLang() === 'en' ? 'en-US' : 'zh-CN', { hour12: false }) : '' })) +
         (d.note ? `<br><span style="color:var(--muted);font-size:13px">${d.note}</span>` : '');
       if (!d.finished) {
-        const next = d.nextAvailableAt ? new Date(d.nextAvailableAt).toLocaleString('zh-CN', { hour12: false }) : '';
-        btn.textContent = '下次可核销: ' + next;
+        const next = d.nextAvailableAt ? new Date(d.nextAvailableAt).toLocaleString(getLang() === 'en' ? 'en-US' : 'zh-CN', { hour12: false }) : '';
+        btn.textContent = t('redeem.nextBtn', { time: next });
         btn.disabled = true;
       } else {
-        btn.textContent = '已核销完毕';
+        btn.textContent = t('redeem.doneBtn');
         btn.disabled = true;
       }
     }
   } catch (e) {
     res.className = 'result err';
-    res.innerHTML = '网络错误, 请稍后重试';
+    res.innerHTML = t('redeem.errNetwork');
   } finally {
     if (!document.getElementById('submitBtn').disabled || !document.querySelector('#result.ok .big')) {
       // 失败时恢复按钮; 成功未完成时保持"继续核销"文案
       const ok = document.getElementById('result').classList.contains('ok');
       btn.disabled = false;
-      if (!ok) btn.textContent = '立即核销';
+      if (!ok) btn.textContent = t('redeem.submit');
     }
   }
 }
@@ -142,6 +144,11 @@ async function redeem() {
 const q = new URLSearchParams(location.search).get('amount');
 if (q && AMOUNTS.includes(+q)) select(+q);
 if (!localStorage.getItem('userToken')) document.getElementById('loginNotice').style.display = 'block';
+// 语言切换后: 空闲的提交按钮按新语言重设文字
+window.onLangChange = function () {
+  const b = document.getElementById('submitBtn');
+  if (b && !b.disabled) b.textContent = t('redeem.submit');
+};
 </script>
 </body>
 </html>
