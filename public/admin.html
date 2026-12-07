@@ -21,16 +21,15 @@
 </header>
 
 <div class="wrap">
-  <!-- 登录 -->
-  <div class="panel" id="loginPanel">
-    <h2>后台登录</h2>
-    <div class="sub">默认密码 admin888, 可在服务器 data.json 里修改 adminPassword</div>
-    <div class="field"><input id="pwd" type="password" placeholder="输入后台密码" onkeydown="if(event.key==='Enter')login()"></div>
-    <button class="btn" onclick="login()">登录后台</button>
-    <div class="result" id="loginErr"></div>
+  <!-- 非管理员: 看不到后台内容 -->
+  <div class="panel" id="noAccess" style="display:none">
+    <h2>只有管理员账号可以访问后台</h2>
+    <div class="sub">请先用管理员账号登录</div>
+    <button class="btn small" onclick="location.href='profile.html'">去登录</button>
+    <button class="btn small ghost" onclick="location.href='index.html'">返回首页</button>
   </div>
 
-  <!-- 管理区 -->
+  <!-- 管理区 (仅管理员账号可见) -->
   <div id="adminArea" style="display:none">
     <div class="stat-grid">
       <div class="stat"><div class="n" id="stTotal">0</div><div class="t">卡总数</div></div>
@@ -125,31 +124,31 @@ const sel = document.getElementById('genAmount');
 sel.value = '100';
 let lastGenerated = [];
 
-let token = sessionStorage.getItem('adminToken') || '';
-if (token) document.getElementById('adminNav').style.display = '';
-if (token) { document.getElementById('loginPanel').style.display = 'none'; document.getElementById('adminArea').style.display = 'block'; loadCards(); }
+const userToken = localStorage.getItem('userToken') || '';
+const authHeaders = { 'Content-Type': 'application/json', 'x-user-token': userToken };
 
-async function login() {
-  const pwd = document.getElementById('pwd').value;
-  const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pwd }) });
+// 只有管理员账号能进后台: 先查登录身份, 不是管理员就只显示无权提示
+async function checkAdmin() {
+  const r = await fetch('/api/me', { headers: { 'x-user-token': userToken } });
   const d = await r.json();
-  if (!d.ok) { const e = document.getElementById('loginErr'); e.className = 'result err'; e.textContent = d.error; return; }
-  token = d.token;
-  sessionStorage.setItem('adminToken', token);
-  document.getElementById('loginPanel').style.display = 'none';
-  document.getElementById('adminArea').style.display = 'block';
+  if (!d.ok || !d.isAdmin) {
+    document.getElementById('noAccess').style.display = 'block';
+    return;
+  }
   document.getElementById('adminNav').style.display = '';
+  document.getElementById('adminArea').style.display = 'block';
   loadCards();
 }
+checkAdmin();
 
 const statusTag = s => s === 'unused' ? '<span class="tag unused">未使用</span>' : s === 'partial' ? '<span class="tag partial">核销中</span>' : '<span class="tag used">已核销完</span>';
 const fmtTime = ts => new Date(ts).toLocaleString('zh-CN', { hour12: false });
 
 async function loadCards() {
   const q = document.getElementById('q').value;
-  const r = await fetch('/api/admin/cards?token=' + token + '&q=' + encodeURIComponent(q));
+  const r = await fetch('/api/admin/cards?q=' + encodeURIComponent(q), { headers: { 'x-user-token': userToken } });
   const d = await r.json();
-  if (!d.ok) { sessionStorage.removeItem('adminToken'); location.reload(); return; }
+  if (!d.ok) { document.getElementById('adminArea').style.display = 'none'; document.getElementById('noAccess').style.display = 'block'; return; }
   document.getElementById('stTotal').textContent = d.total;
   document.getElementById('stUnused').textContent = d.unused;
   document.getElementById('stPartial').textContent = d.partial;
@@ -164,7 +163,7 @@ async function loadCards() {
 }
 
 async function loadUsers() {
-  const r = await fetch('/api/admin/users?token=' + token);
+  const r = await fetch('/api/admin/users', { headers: { 'x-user-token': userToken } });
   const d = await r.json();
   if (!d.ok) return;
   document.getElementById('userRows').innerHTML = d.users.map(u =>
@@ -176,7 +175,7 @@ async function loadUsers() {
 }
 
 async function completeWd(id) {
-  const r = await fetch('/api/admin/withdrawal-complete?token=' + token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+  const r = await fetch('/api/admin/withdrawal-complete', { method: 'POST', headers: authHeaders, body: JSON.stringify({ id }) });
   const d = await r.json();
   if (d.ok) loadUsers(); else alert(d.error);
 }
@@ -188,7 +187,7 @@ function copyCard(no, code) {
 async function generate() {
   const amount = +document.getElementById('genAmount').value;
   const count = +document.getElementById('genCount').value || 1;
-  const r = await fetch('/api/admin/generate?token=' + token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount, count }) });
+  const r = await fetch('/api/admin/generate', { method: 'POST', headers: authHeaders, body: JSON.stringify({ amount, count }) });
   const d = await r.json();
   const el = document.getElementById('genResult');
   if (!d.ok) { el.className = 'result err'; el.textContent = d.error; return; }
@@ -217,7 +216,7 @@ function downloadGenerated() {
 
 async function importCards() {
   const text = document.getElementById('importText').value;
-  const r = await fetch('/api/admin/import?token=' + token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  const r = await fetch('/api/admin/import', { method: 'POST', headers: authHeaders, body: JSON.stringify({ text }) });
   const d = await r.json();
   const el = document.getElementById('importResult');
   if (!d.ok) { el.className = 'result err'; el.textContent = d.error; return; }

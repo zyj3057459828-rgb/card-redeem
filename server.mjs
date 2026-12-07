@@ -17,7 +17,7 @@ export const AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20
 export const NORMAL_AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000]; // 普通区
 export const VIP_AMOUNTS = [30000, 50000, 100000]; // 高级区
 // 100$ 及以上: 分 4 次核销, 每次到账 24% (4 次共 96%), 每天只能核销 1 次 (24 小时冷却, 按卡算)
-// 20$ 及以下: 一次性核销完毕, 到账 100%
+// 20$ 及以下: 一次性核销完毕, 扣 4% 手续费, 实到 96%
 const INSTALLMENTS = 4;
 const INSTALLMENT_RATE = 0.24;
 const REDEEM_COOLDOWN = 24 * 3600 * 1000; // 24 小时
@@ -51,12 +51,38 @@ try {
     data.feed.push({
       cardNoMasked: maskNo(randomCardNo()),
       amount: amt,
-      credited: amt <= 20 ? amt : Math.round(amt * INSTALLMENT_RATE * 100) / 100,
+      credited: amt <= 20 ? Math.round(amt * 0.96 * 100) / 100 : Math.round(amt * INSTALLMENT_RATE * 100) / 100,
       at: now - Math.floor(Math.random() * 3600) * 1000,
     });
   }
   data.feed.sort((a, b) => b.at - a.at);
   save();
+}
+
+// 管理员账号: 用户名 admin, 密码取 data.adminPassword (默认 admin888, 改 data.json 后重启即生效)
+// 只有管理员账号能看到后台; 普通注册用户看不到后台入口, 也进不去 /admin.html
+data.adminPassword ||= 'admin888';
+data.users.forEach((u) => { u.isAdmin ||= false; });
+let adminUser = data.users.find((u) => u.username === 'admin');
+if (!adminUser) {
+  const salt = newSalt();
+  const fundSalt = newSalt();
+  adminUser = {
+    id: crypto.randomUUID(), username: 'admin',
+    pwHash: hashPw(data.adminPassword, salt), pwSalt: salt,
+    fundHash: hashPw('666666', fundSalt), fundSalt,
+    inviteCode: newInviteCode(), invitedBy: '',
+    balance: 0, totalRedeemed: 0, walletAddress: '', createdAt: Date.now(), isAdmin: true,
+  };
+  data.users.push(adminUser);
+  save();
+} else {
+  if (!adminUser.pwSalt) adminUser.pwSalt = newSalt();
+  if (!adminUser.isAdmin || adminUser.pwHash !== hashPw(data.adminPassword, adminUser.pwSalt)) {
+    adminUser.isAdmin = true;
+    adminUser.pwHash = hashPw(data.adminPassword, adminUser.pwSalt);
+    save();
+  }
 }
 
 function save() {
@@ -77,7 +103,7 @@ function scheduleFeedTick() {
     data.feed.unshift({
       cardNoMasked: maskNo(randomCardNo()),
       amount: amt,
-      credited: amt <= 20 ? amt : Math.round(amt * INSTALLMENT_RATE * 100) / 100,
+      credited: amt <= 20 ? Math.round(amt * 0.96 * 100) / 100 : Math.round(amt * INSTALLMENT_RATE * 100) / 100,
       at: Date.now(),
     });
     data.feed = data.feed.slice(0, 30);
@@ -124,8 +150,7 @@ function readBody(req) {
   });
 }
 
-const tokens = new Map(); // token -> { exp, userId? } (无 userId = 后台 token)
-const ADMIN_TOKEN_TTL = 24 * 3600 * 1000;
+const tokens = new Map(); // token -> { exp, userId } (用户登录 token)
 const USER_TOKEN_TTL = 30 * 24 * 3600 * 1000;
 
 // ---------- 密码 (加盐 SHA-256, 不存明文) ----------
@@ -154,11 +179,10 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const p = url.pathname;
 
-  // 后台鉴权 (必须放在所有用到它的路由前面)
+  // 后台鉴权: 只有管理员账号 (isAdmin) 能进后台 (必须放在所有用到它的路由前面)
   const authed = () => {
-    const t = url.searchParams.get('token') || req.headers['x-admin-token'];
-    const s = tokens.get(t);
-    return s && !s.userId && s.exp > Date.now();
+    const user = userFromToken(req);
+    return !!(user && user.isAdmin);
   };
 
   // 静态文件
@@ -209,7 +233,7 @@ const server = http.createServer(async (req, res) => {
 
     let credited, installment, installmentLabel;
     if (amt <= 20) {
-      credited = amt;
+      credited = money(amt * 0.96); // 一次性核销完毕, 扣 4% 手续费, 实到 96%
       installment = 1;
       installmentLabel = '一次性核销完毕';
       card.status = 'used';
@@ -246,7 +270,7 @@ const server = http.createServer(async (req, res) => {
       balance: user.balance,
       nextAvailableAt: card.status === 'used' ? null : Date.now() + REDEEM_COOLDOWN,
       // 100$ 以上 4 次共到账 96%: 每次核销面额的 25%, 扣 4% 手续费, 实到 24% (与 superwin 规则一致, 用户 2026-12-07 拍板剩 4% 当手续费)
-      note: amt >= 100 ? '每次核销 25%, 扣 4% 手续费, 实到 24%, 4 次共到账 96%' : null,
+      note: amt >= 100 ? '每次核销 25%, 扣 4% 手续费, 实到 24%, 4 次共到账 96%' : '扣 4% 手续费, 实到 96%',
     });
   }
 
@@ -257,6 +281,7 @@ const server = http.createServer(async (req, res) => {
     const name = String(username || '').trim();
     if (!/^[A-Za-z0-9_\u4e00-\u9fa5]{3,20}$/.test(name)) return sendJson(res, 400, { ok: false, error: '用户名 3-20 位, 字母/数字/下划线/中文' });
     if (!password || password.length < 6) return sendJson(res, 400, { ok: false, error: '密码至少 6 位' });
+    if (name.toLowerCase() === 'admin') return sendJson(res, 400, { ok: false, error: '该用户名不可注册' });
     if (data.users.some((u) => u.username.toLowerCase() === name.toLowerCase())) return sendJson(res, 400, { ok: false, error: '用户名已被注册' });
     let inviter = null;
     if (inviteCode) {
@@ -269,14 +294,14 @@ const server = http.createServer(async (req, res) => {
       id: crypto.randomUUID(), username: name,
       pwHash: hashPw(password, salt), pwSalt: salt,
       fundHash: hashPw('666666', fundSalt), fundSalt, // 资金密码默认 666666
-      inviteCode: newInviteCode(), invitedBy: inviter ? inviter.username : '',
+      inviteCode: newInviteCode(), invitedBy: inviter ? inviter.username : '', isAdmin: false,
       balance: 0, totalRedeemed: 0, walletAddress: '', createdAt: Date.now(),
     };
     data.users.push(user);
     save();
     const token = crypto.randomBytes(24).toString('hex');
     tokens.set(token, { exp: Date.now() + USER_TOKEN_TTL, userId: user.id });
-    return sendJson(res, 200, { ok: true, token, username: name, inviteCode: user.inviteCode });
+    return sendJson(res, 200, { ok: true, token, username: name, inviteCode: user.inviteCode, isAdmin: false });
   }
 
   // 登录
@@ -286,7 +311,7 @@ const server = http.createServer(async (req, res) => {
     if (!user || hashPw(password || '', user.pwSalt) !== user.pwHash) return sendJson(res, 401, { ok: false, error: '用户名或密码错误' });
     const token = crypto.randomBytes(24).toString('hex');
     tokens.set(token, { exp: Date.now() + USER_TOKEN_TTL, userId: user.id });
-    return sendJson(res, 200, { ok: true, token, username: user.username });
+    return sendJson(res, 200, { ok: true, token, username: user.username, isAdmin: !!user.isAdmin });
   }
 
   // 我的信息
@@ -296,6 +321,7 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, {
       ok: true,
       username: user.username,
+      isAdmin: !!user.isAdmin,
       inviteCode: user.inviteCode,
       invitedBy: user.invitedBy,
       invitedCount: data.users.filter((u) => u.invitedBy === user.username).length,
@@ -389,15 +415,6 @@ const server = http.createServer(async (req, res) => {
     wd.completedAt = Date.now();
     save();
     return sendJson(res, 200, { ok: true });
-  }
-
-  // 后台登录
-  if (req.method === 'POST' && p === '/api/admin/login') {
-    const { password } = await readBody(req);
-    if (password !== data.adminPassword) return sendJson(res, 401, { ok: false, error: '密码错误' });
-    const token = crypto.randomBytes(24).toString('hex');
-    tokens.set(token, { exp: Date.now() + ADMIN_TOKEN_TTL });
-    return sendJson(res, 200, { ok: true, token });
   }
 
   // 批量生成卡

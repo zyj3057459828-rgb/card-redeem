@@ -63,8 +63,8 @@
 
     <div class="panel">
       <h2>钱包地址 (提现用)</h2>
-      <div class="sub">链类型固定 TRC20, 提现的 USDT 打到这个地址</div>
-      <div class="field"><input id="walletAddr" placeholder="T 开头的 TRC20 地址, 33-34 位" autocomplete="off" spellcheck="false"></div>
+      <div class="sub">注意核对钱包地址，钱包地址错误本站概不负责</div>
+      <div class="field"><input id="walletAddr" placeholder="输入钱包地址" autocomplete="off" spellcheck="false"></div>
       <button class="btn small" onclick="saveWallet()">保存钱包地址</button>
       <div class="result" id="walletResult"></div>
     </div>
@@ -93,7 +93,7 @@
 
 <script>
 let token = localStorage.getItem('userToken') || '';
-if (sessionStorage.getItem('adminToken')) document.getElementById('adminNav').style.display = '';
+if (localStorage.getItem('isAdmin') === '1') document.getElementById('adminNav').style.display = '';
 const $ = id => document.getElementById(id);
 const money = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -120,14 +120,15 @@ async function register() {
   token = d.token; localStorage.setItem('userToken', token);
   loadMe();
 }
-function logout() { token = ''; localStorage.removeItem('userToken'); location.reload(); }
+function logout() { token = ''; localStorage.removeItem('userToken'); localStorage.removeItem('isAdmin'); location.reload(); }
 
 async function loadMe() {
   const r = await fetch('/api/me', { headers: { 'x-user-token': token } });
   const d = await r.json();
-  if (!d.ok) { token = ''; localStorage.removeItem('userToken'); $('authPanel').style.display = 'block'; $('meArea').style.display = 'none'; return; }
+  if (!d.ok) { token = ''; localStorage.removeItem('userToken'); localStorage.removeItem('isAdmin'); $('authPanel').style.display = 'block'; $('meArea').style.display = 'none'; return; }
   $('authPanel').style.display = 'none';
   $('meArea').style.display = 'block';
+  localStorage.setItem('isAdmin', d.isAdmin ? '1' : '0');
   $('meBalance').textContent = money(d.balance);
   $('meRedeemed').textContent = money(d.totalRedeemed);
   $('meWithdrawn').textContent = money(d.totalWithdrawn);

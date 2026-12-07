@@ -53,7 +53,7 @@
 
 <script>
 const token = localStorage.getItem('userToken') || '';
-if (sessionStorage.getItem('adminToken')) document.getElementById('adminNav').style.display = '';
+if (localStorage.getItem('isAdmin') === '1') document.getElementById('adminNav').style.display = '';
 const $ = id => document.getElementById(id);
 const fmtTime = ts => new Date(ts).toLocaleString('zh-CN', { hour12: false });
 function showTab(which) {

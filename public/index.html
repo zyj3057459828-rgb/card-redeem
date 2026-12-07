@@ -34,6 +34,12 @@
     <div class="amounts" id="amounts"></div>
   </div>
 
+  <div class="panel" style="text-align:center">
+    <h2>站内代理</h2>
+    <div class="sub">联系客服开通代理</div>
+    <button class="btn small" onclick="showAgent()">联系客服</button>
+  </div>
+
   <div class="panel">
     <h2>最新核销动态</h2>
     <div class="sub">全平台实时核销记录</div>
@@ -44,7 +50,7 @@
     <h2>核销规则</h2>
     <button class="btn small" id="ruleBtn" onclick="toggleRules()">查看核销规则</button>
     <div class="sub" id="ruleSummary" style="display:none;line-height:2;margin-top:14px">
-      · 20$ 及以下: 一次到账<br>
+      · 20$ 及以下: 一次到账, 扣 4% 手续费, 实到 96%<br>
       · 100$ 及以上: 分 4 次, 每天 1 次, 每次到账 24%, 4 次共 96%
     </div>
   </div>
@@ -52,15 +58,26 @@
 
 <footer>卡密核销中心 · 请妥善保管您的卡号与卡密</footer>
 
+<div id="agentModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:50" onclick="if(event.target===this)hideAgent()">
+  <div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px;text-align:center;max-width:320px;margin:120px auto 0">
+    <h2 style="margin-bottom:6px">联系客服</h2>
+    <div class="sub">复制客服号联系开通代理</div>
+    <div style="font-size:26px;font-weight:800;color:var(--gold);letter-spacing:1px;margin:12px 0">@Aurejayz</div>
+    <button class="btn small" onclick="copyAgent()">复制 @Aurejayz</button>
+    <button class="btn small ghost" onclick="hideAgent()" style="margin-left:8px">关闭</button>
+    <div class="result" id="agentCopied"></div>
+  </div>
+</div>
+
 <script>
 const AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000, 30000, 50000, 100000];
 const NORMAL_AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000];
 const VIP_AMOUNTS = [30000, 50000, 100000];
 const box = document.getElementById('amounts');
-if (sessionStorage.getItem('adminToken')) document.getElementById('adminNav').style.display = '';
+if (localStorage.getItem('isAdmin') === '1') document.getElementById('adminNav').style.display = '';
 function amountBtn(a) {
   const b = document.createElement('button');
-  b.innerHTML = '$' + a.toLocaleString() + '<small>' + (a <= 20 ? '一次到账' : '分 4 次 · 每次 24%') + '</small>';
+  b.textContent = '$' + a.toLocaleString();
   b.onclick = () => location.href = 'redeem.html?amount=' + a;
   return b;
 }
@@ -79,6 +96,18 @@ function toggleRules() {
   const show = s.style.display === 'none';
   s.style.display = show ? 'block' : 'none';
   b.textContent = show ? '收起核销规则' : '查看核销规则';
+}
+function showAgent() { document.getElementById('agentModal').style.display = 'block'; }
+function hideAgent() {
+  document.getElementById('agentModal').style.display = 'none';
+  const el = document.getElementById('agentCopied');
+  el.className = 'result'; el.textContent = '';
+}
+function copyAgent() {
+  navigator.clipboard.writeText('@Aurejayz').then(() => {
+    const el = document.getElementById('agentCopied');
+    el.className = 'result ok'; el.textContent = '已复制 @Aurejayz';
+  });
 }
 let total = 0, shown = 0;
 function tick() {

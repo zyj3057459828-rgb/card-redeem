@@ -29,7 +29,7 @@
 
   <div class="panel">
     <h2>1 · 选择核销金额</h2>
-    <div class="sub">20$ 及以下一次性到账 · 100$ 及以上分 4 次, 每天核销 1 次, 每次到账 24%</div>
+    <div class="sub">20$ 及以下一次到账 (扣 4% 手续费, 实到 96%) · 100$ 及以上分 4 次, 每天核销 1 次, 每次到账 24%</div>
     <div class="amounts" id="amounts"></div>
   </div>
 
@@ -57,11 +57,11 @@ const NORMAL_AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20
 const VIP_AMOUNTS = [30000, 50000, 100000];
 let selected = null;
 const box = document.getElementById('amounts');
-if (sessionStorage.getItem('adminToken')) document.getElementById('adminNav').style.display = '';
+if (localStorage.getItem('isAdmin') === '1') document.getElementById('adminNav').style.display = '';
 function amountBtn(a) {
   const b = document.createElement('button');
   b.dataset.amount = a;
-  b.innerHTML = '$' + a.toLocaleString() + '<small>' + (a <= 20 ? '一次到账' : '分 4 次 · 每次 24%') + '</small>';
+  b.textContent = '$' + a.toLocaleString();
   b.onclick = () => select(a);
   return b;
 }
@@ -78,7 +78,7 @@ function select(a) {
   document.querySelectorAll('#amounts button').forEach(b => b.classList.toggle('sel', +b.dataset.amount === a));
   document.getElementById('formPanel').style.display = 'block';
   document.getElementById('curAmount').textContent = '$' + a.toLocaleString();
-  document.getElementById('ruleText').textContent = a <= 20 ? '· 一次性核销完毕, 全额到账' : '· 分 4 次核销, 每天 1 次, 每次核销 25% 扣 4% 手续费, 实到 24% ($' + (a * 0.24).toLocaleString() + ' / 次), 4 天核销完';
+  document.getElementById('ruleText').textContent = a <= 20 ? '· 一次性核销完毕, 扣 4% 手续费, 实到 96% ($' + (a * 0.96).toLocaleString() + ')' : '· 分 4 次核销, 每天 1 次, 每次核销 25% 扣 4% 手续费, 实到 24% ($' + (a * 0.24).toLocaleString() + ' / 次), 4 天核销完';
   document.getElementById('result').className = 'result';
   document.getElementById('result').innerHTML = '';
   document.getElementById('submitBtn').textContent = '立即核销';
