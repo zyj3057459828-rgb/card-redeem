@@ -109,7 +109,7 @@ function authError(msg) { const e = $('authErr'); e.className = 'result err'; e.
 async function login() {
   const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('loginUser').value, password: $('loginPass').value }) });
   const d = await r.json();
-  if (!d.ok) return authError(d.error);
+  if (!d.ok) { if (d.error.includes('已被封禁')) alert(d.error); return authError(d.error); }
   token = d.token; localStorage.setItem('userToken', token);
   loadMe();
 }

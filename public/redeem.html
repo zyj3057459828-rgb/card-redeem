@@ -29,7 +29,7 @@
 
   <div class="panel">
     <h2>1 · 选择核销金额</h2>
-    <div class="sub">20$ 及以下一次到账 (扣 4% 手续费, 实到 96%) · 100$ 及以上分 4 次, 每天核销 1 次, 每次到账 24%</div>
+    <div class="sub">20$ 及以下一次到账 (扣 4% 手续费, 实到 96%) · 100$ 及以上分 4 次, 每天核销 1 次 (每天 0 点刷新), 每次到账 24%</div>
     <div class="amounts" id="amounts"></div>
   </div>
 
@@ -78,7 +78,7 @@ function select(a) {
   document.querySelectorAll('#amounts button').forEach(b => b.classList.toggle('sel', +b.dataset.amount === a));
   document.getElementById('formPanel').style.display = 'block';
   document.getElementById('curAmount').textContent = '$' + a.toLocaleString();
-  document.getElementById('ruleText').textContent = a <= 20 ? '· 一次性核销完毕, 扣 4% 手续费, 实到 96% ($' + (a * 0.96).toLocaleString() + ')' : '· 分 4 次核销, 每天 1 次, 每次核销 25% 扣 4% 手续费, 实到 24% ($' + (a * 0.24).toLocaleString() + ' / 次), 4 天核销完';
+  document.getElementById('ruleText').textContent = a <= 20 ? '· 一次性核销完毕, 扣 4% 手续费, 实到 96% ($' + (a * 0.96).toLocaleString() + ')' : '· 分 4 次核销, 每天 1 次 (每天 0 点刷新), 每次核销 25% 扣 4% 手续费, 实到 24% ($' + (a * 0.24).toLocaleString() + ' / 次), 4 天核销完';
   document.getElementById('result').className = 'result';
   document.getElementById('result').innerHTML = '';
   document.getElementById('submitBtn').textContent = '立即核销';

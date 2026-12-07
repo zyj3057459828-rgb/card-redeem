@@ -89,7 +89,7 @@
       <h2>用户列表</h2>
       <div style="overflow-x:auto">
       <table>
-        <thead><tr><th>用户名</th><th>邀请码</th><th>邀请人</th><th>邀请人数</th><th>余额</th><th>累计核销</th><th>钱包地址</th><th>注册时间</th></tr></thead>
+        <thead><tr><th>用户名</th><th>邀请码</th><th>邀请人</th><th>邀请人数</th><th>余额</th><th>累计核销</th><th>钱包地址</th><th>注册时间</th><th>状态</th><th>操作</th></tr></thead>
         <tbody id="userRows"></tbody>
       </table>
       </div>
@@ -167,8 +167,8 @@ async function loadUsers() {
   const d = await r.json();
   if (!d.ok) return;
   document.getElementById('userRows').innerHTML = d.users.map(u =>
-    `<tr><td>${u.username}</td><td class="mono">${u.inviteCode}</td><td>${u.invitedBy || '-'}</td><td>${u.invitedCount}</td><td>$${u.balance.toLocaleString()}</td><td>$${u.totalRedeemed.toLocaleString()}</td><td class="mono">${u.walletAddress || '-'}</td><td>${fmtTime(u.createdAt)}</td></tr>`
-  ).join('') || '<tr><td colspan="8" style="color:var(--muted)">暂无注册用户</td></tr>';
+    `<tr><td>${u.username}</td><td class="mono">${u.inviteCode}</td><td>${u.invitedBy || '-'}</td><td>${u.invitedCount}</td><td>$${u.balance.toLocaleString()}</td><td>$${u.totalRedeemed.toLocaleString()}</td><td class="mono">${u.walletAddress || '-'}</td><td>${fmtTime(u.createdAt)}</td><td>${u.banned ? '<span class="tag used">已封禁</span>' : '<span class="tag unused">正常</span>'}</td><td>${u.username === 'admin' ? '' : `<button class="btn small ghost" onclick="toggleBan('${u.username}', ${!u.banned})">${u.banned ? '解封' : '封禁'}</button>`}</td></tr>`
+  ).join('') || '<tr><td colspan="10" style="color:var(--muted)">暂无注册用户</td></tr>';
   document.getElementById('wdRows').innerHTML = d.withdrawals.map(w =>
     `<tr><td>${w.username}</td><td>$${w.amount.toLocaleString()}</td><td class="mono">${w.address}</td><td>${w.status === 'completed' ? '<span class="tag used">已到账</span>' : '<span class="tag partial">待处理</span>'}</td><td>${fmtTime(w.at)}</td><td>${w.status === 'pending' ? `<button class="btn small" onclick="completeWd('${w.id}')">确认已到账</button>` : ''}</td></tr>`
   ).join('') || '<tr><td colspan="6" style="color:var(--muted)">暂无提现申请</td></tr>';
@@ -176,6 +176,13 @@ async function loadUsers() {
 
 async function completeWd(id) {
   const r = await fetch('/api/admin/withdrawal-complete', { method: 'POST', headers: authHeaders, body: JSON.stringify({ id }) });
+  const d = await r.json();
+  if (d.ok) loadUsers(); else alert(d.error);
+}
+
+async function toggleBan(username, banned) {
+  if (!confirm(banned ? '确定封禁 ' + username + ' 吗? 封禁后该账号无法登录、核销和提现' : '确定解封 ' + username + ' 吗?')) return;
+  const r = await fetch('/api/admin/ban', { method: 'POST', headers: authHeaders, body: JSON.stringify({ username, banned }) });
   const d = await r.json();
   if (d.ok) loadUsers(); else alert(d.error);
 }
