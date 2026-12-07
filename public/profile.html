@@ -109,14 +109,14 @@ function showTab(which) {
 function authError(msg) { const e = $('authErr'); e.className = 'result err'; e.textContent = msg; }
 
 async function login() {
-  const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('loginUser').value, password: $('loginPass').value }) });
+  const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': getLang() }, body: JSON.stringify({ username: $('loginUser').value, password: $('loginPass').value }) });
   const d = await r.json();
-  if (!d.ok) { if (d.error.includes('已被封禁')) alert(d.error); return authError(d.error); }
+  if (!d.ok) { if (d.error.includes('已被封禁') || d.error.includes('banned')) alert(d.error); return authError(d.error); }
   token = d.token; localStorage.setItem('userToken', token);
   loadMe();
 }
 async function register() {
-  const r = await fetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('regUser').value, password: $('regPass').value, inviteCode: $('regInvite').value }) });
+  const r = await fetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': getLang() }, body: JSON.stringify({ username: $('regUser').value, password: $('regPass').value, inviteCode: $('regInvite').value }) });
   const d = await r.json();
   if (!d.ok) return authError(d.error);
   token = d.token; localStorage.setItem('userToken', token);
@@ -125,7 +125,7 @@ async function register() {
 function logout() { token = ''; localStorage.removeItem('userToken'); localStorage.removeItem('isAdmin'); location.reload(); }
 
 async function loadMe() {
-  const r = await fetch('/api/me', { headers: { 'x-user-token': token } });
+  const r = await fetch('/api/me', { headers: { 'x-user-token': token, 'x-lang': getLang() } });
   const d = await r.json();
   if (!d.ok) { token = ''; localStorage.removeItem('userToken'); localStorage.removeItem('isAdmin'); $('authPanel').style.display = 'block'; $('meArea').style.display = 'none'; return; }
   $('authPanel').style.display = 'none';
@@ -142,14 +142,14 @@ async function loadMe() {
 function copyInvite() { navigator.clipboard.writeText($('meInviteCode').textContent).then(() => alert(t('profile.inviteCopied', { code: $('meInviteCode').textContent }))); }
 
 async function saveWallet() {
-  const r = await fetch('/api/me/wallet', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': token }, body: JSON.stringify({ address: $('walletAddr').value }) });
+  const r = await fetch('/api/me/wallet', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': token, 'x-lang': getLang() }, body: JSON.stringify({ address: $('walletAddr').value }) });
   const d = await r.json();
   const el = $('walletResult');
   el.className = 'result ' + (d.ok ? 'ok' : 'err');
   el.textContent = d.ok ? t('profile.walletSaved') : d.error;
 }
 async function withdraw() {
-  const r = await fetch('/api/me/withdraw', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': token }, body: JSON.stringify({ amount: $('wdAmount').value, fundPassword: $('wdFundPass').value }) });
+  const r = await fetch('/api/me/withdraw', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': token, 'x-lang': getLang() }, body: JSON.stringify({ amount: $('wdAmount').value, fundPassword: $('wdFundPass').value }) });
   const d = await r.json();
   const el = $('wdResult');
   el.className = 'result ' + (d.ok ? 'ok' : 'err');
@@ -157,7 +157,7 @@ async function withdraw() {
   if (d.ok) loadMe();
 }
 async function changeFundPass() {
-  const r = await fetch('/api/me/fund-password', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': token }, body: JSON.stringify({ oldPassword: $('fpOld').value, newPassword: $('fpNew').value }) });
+  const r = await fetch('/api/me/fund-password', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': token, 'x-lang': getLang() }, body: JSON.stringify({ oldPassword: $('fpOld').value, newPassword: $('fpNew').value }) });
   const d = await r.json();
   const el = $('fpResult');
   el.className = 'result ' + (d.ok ? 'ok' : 'err');

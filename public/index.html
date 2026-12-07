@@ -141,7 +141,7 @@ function timeAgo(ts) {
 }
 async function load() {
   try {
-    const r = await fetch('/api/stats');
+    const r = await fetch('/api/stats', { headers: { 'x-lang': getLang() } });
     const d = await r.json();
     total = d.total;
     document.getElementById('feed').innerHTML = d.feed.map(f =>

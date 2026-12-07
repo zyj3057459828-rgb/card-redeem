@@ -95,7 +95,7 @@ async function redeem() {
   btn.disabled = true; btn.textContent = t('redeem.redeeming');
   try {
     const r = await fetch('/api/redeem', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': localStorage.getItem('userToken') || '' },
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': localStorage.getItem('userToken') || '', 'x-lang': getLang() },
       body: JSON.stringify({ no, code, amount: selected }),
     });
     const d = await r.json();

@@ -127,11 +127,11 @@ sel.value = '100';
 let lastGenerated = [];
 
 const userToken = localStorage.getItem('userToken') || '';
-const authHeaders = { 'Content-Type': 'application/json', 'x-user-token': userToken };
+const authHeaders = () => ({ 'Content-Type': 'application/json', 'x-user-token': userToken, 'x-lang': getLang() });
 
 // 只有管理员账号能进后台: 先查登录身份, 不是管理员就只显示无权提示
 async function checkAdmin() {
-  const r = await fetch('/api/me', { headers: { 'x-user-token': userToken } });
+  const r = await fetch('/api/me', { headers: { 'x-user-token': userToken, 'x-lang': getLang() } });
   const d = await r.json();
   if (!d.ok || !d.isAdmin) {
     document.getElementById('noAccess').style.display = 'block';
@@ -148,7 +148,7 @@ const fmtTime = ts => new Date(ts).toLocaleString(getLang() === 'en' ? 'en-US' :
 
 async function loadCards() {
   const q = document.getElementById('q').value;
-  const r = await fetch('/api/admin/cards?q=' + encodeURIComponent(q), { headers: { 'x-user-token': userToken } });
+  const r = await fetch('/api/admin/cards?q=' + encodeURIComponent(q), { headers: { 'x-user-token': userToken, 'x-lang': getLang() } });
   const d = await r.json();
   if (!d.ok) { document.getElementById('adminArea').style.display = 'none'; document.getElementById('noAccess').style.display = 'block'; return; }
   document.getElementById('stTotal').textContent = d.total;
@@ -165,7 +165,7 @@ async function loadCards() {
 }
 
 async function loadUsers() {
-  const r = await fetch('/api/admin/users', { headers: { 'x-user-token': userToken } });
+  const r = await fetch('/api/admin/users', { headers: { 'x-user-token': userToken, 'x-lang': getLang() } });
   const d = await r.json();
   if (!d.ok) return;
   document.getElementById('userRows').innerHTML = d.users.map(u =>
@@ -177,21 +177,21 @@ async function loadUsers() {
 }
 
 async function completeWd(id) {
-  const r = await fetch('/api/admin/withdrawal-complete', { method: 'POST', headers: authHeaders, body: JSON.stringify({ id }) });
+  const r = await fetch('/api/admin/withdrawal-complete', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ id }) });
   const d = await r.json();
   if (d.ok) loadUsers(); else alert(d.error);
 }
 
 async function toggleBan(username, banned) {
   if (!confirm(t(banned ? 'admin.banConfirm' : 'admin.unbanConfirm', { name: username }))) return;
-  const r = await fetch('/api/admin/ban', { method: 'POST', headers: authHeaders, body: JSON.stringify({ username, banned }) });
+  const r = await fetch('/api/admin/ban', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ username, banned }) });
   const d = await r.json();
   if (d.ok) loadUsers(); else alert(d.error);
 }
 
 async function toggleAgent(username, isAgent) {
   if (!confirm(t(isAgent ? 'admin.setAgentConfirm' : 'admin.unsetAgentConfirm', { name: username }))) return;
-  const r = await fetch('/api/admin/agent', { method: 'POST', headers: authHeaders, body: JSON.stringify({ username, isAgent }) });
+  const r = await fetch('/api/admin/agent', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ username, isAgent }) });
   const d = await r.json();
   if (d.ok) loadUsers(); else alert(d.error);
 }
@@ -203,7 +203,7 @@ function copyCard(no, code) {
 async function generate() {
   const amount = +document.getElementById('genAmount').value;
   const count = +document.getElementById('genCount').value || 1;
-  const r = await fetch('/api/admin/generate', { method: 'POST', headers: authHeaders, body: JSON.stringify({ amount, count }) });
+  const r = await fetch('/api/admin/generate', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ amount, count }) });
   const d = await r.json();
   const el = document.getElementById('genResult');
   if (!d.ok) { el.className = 'result err'; el.textContent = d.error; return; }
@@ -232,7 +232,7 @@ function downloadGenerated() {
 
 async function importCards() {
   const text = document.getElementById('importText').value;
-  const r = await fetch('/api/admin/import', { method: 'POST', headers: authHeaders, body: JSON.stringify({ text }) });
+  const r = await fetch('/api/admin/import', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ text }) });
   const d = await r.json();
   const el = document.getElementById('importResult');
   if (!d.ok) { el.className = 'result err'; el.textContent = d.error; return; }

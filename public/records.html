@@ -66,7 +66,7 @@ function showTab(which) {
 }
 async function load() {
   if (!token) { $('needLogin').style.display = 'block'; return; }
-  const r = await fetch('/api/me/records', { headers: { 'x-user-token': token } });
+  const r = await fetch('/api/me/records', { headers: { 'x-user-token': token, 'x-lang': getLang() } });
   const d = await r.json();
   if (!d.ok) { $('needLogin').style.display = 'block'; return; }
   $('recArea').style.display = 'block';

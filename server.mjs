@@ -178,6 +178,58 @@ function todayStr(ts = Date.now()) {
   return new Date(ts).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' });
 }
 
+// ---------- 后端提示信息中英文 ----------
+// 语言: 优先请求头 x-lang, 其次 JSON body 的 lang 字段, 都没有默认 zh
+const MSG = {
+  loginFirstRedeem: { zh: '请先登录后再核销', en: 'Please log in first, then redeem' },
+  loginFirst: { zh: '请先登录', en: 'Please log in first' },
+  loginAdminFirst: { zh: '请先登录后台', en: 'Please log in to the admin panel first' },
+  banned: { zh: '此账号已被封禁，请联系客服@Aurejayz', en: 'This account is banned. Please contact customer service @Aurejayz' },
+  amountNotInTiers: { zh: '金额不在核销档位内', en: 'Amount is not in the redemption tiers' },
+  cardNotFound: { zh: '卡号不存在, 请检查后重试', en: 'Card number not found. Please check and try again' },
+  wrongCardCode: { zh: '卡密错误, 请检查后重试', en: 'Wrong card code. Please check and try again' },
+  wrongTier: { zh: '该卡面额为 {amount}, 请选择 {amount} 档位核销', en: 'This card is {amount}. Please select the {amount} tier' },
+  cardUsedUp: { zh: '该卡已核销完毕, 无法再次核销', en: 'This card has been fully redeemed and cannot be redeemed again' },
+  redeemedToday: { zh: '该卡今日已核销, 明天 0 点后可再次核销', en: 'This card has already been redeemed today. You can redeem it again after 00:00 tomorrow' },
+  redeemOnce: { zh: '一次性核销完毕', en: 'Redeemed in one go' },
+  redeemNth: { zh: '第 {n} / {total} 次核销', en: 'Redemption {n} of {total}' },
+  noteSplit: { zh: '每次核销 25%, 扣 4% 手续费, 实到 24%, 4 次共到账 96%', en: 'Each redemption is 25%, minus a 4% fee, net 24%; 4 redemptions total 96%' },
+  noteOnce: { zh: '扣 4% 手续费, 实到 96%', en: '4% fee deducted, net 96% received' },
+  usernameFormat: { zh: '用户名 3-20 位, 字母/数字/下划线/中文', en: 'Username must be 3-20 characters: letters, numbers, underscore or Chinese characters' },
+  passwordTooShort: { zh: '密码至少 6 位', en: 'Password must be at least 6 characters' },
+  usernameReserved: { zh: '该用户名不可注册', en: 'This username cannot be registered' },
+  usernameTaken: { zh: '用户名已被注册', en: 'This username is already taken' },
+  inviteNotFound: { zh: '邀请码不存在', en: 'Invite code does not exist' },
+  wrongLogin: { zh: '用户名或密码错误', en: 'Wrong username or password' },
+  badWalletAddr: { zh: '钱包地址格式不对, 应为 TRC20 地址 (T 开头, 33-34 位)', en: 'Invalid wallet address. It should be a TRC20 address (starts with T, 33-34 characters)' },
+  wrongOldFundPw: { zh: '旧资金密码错误 (默认 666666)', en: 'Wrong old fund password (default is 666666)' },
+  newFundPwFormat: { zh: '新资金密码至少 6 位数字', en: 'New fund password must be at least 6 digits' },
+  wrongFundPw: { zh: '资金密码错误', en: 'Wrong fund password' },
+  bindWalletFirst: { zh: '请先绑定钱包地址', en: 'Please bind a wallet address first' },
+  enterAmount: { zh: '请输入提现金额', en: 'Please enter a withdrawal amount' },
+  insufficientBalance: { zh: '余额不足', en: 'Insufficient balance' },
+  withdrawOncePerDay: { zh: '每天只能提现一次, 今天已提过', en: 'You can only withdraw once a day. You have already withdrawn today' },
+  withdrawSubmitted: { zh: '提现申请已提交, 24 小时内到账', en: 'Withdrawal request submitted. It will arrive within 24 hours' },
+  userNotFound: { zh: '用户不存在', en: 'User not found' },
+  cannotBanAdmin: { zh: '不能封禁管理员账号', en: 'The admin account cannot be banned' },
+  withdrawalNotFound: { zh: '找不到该提现申请', en: 'Withdrawal request not found' },
+};
+function langOf(req, body) {
+  const h = String(req.headers['x-lang'] || '').toLowerCase();
+  if (h === 'en' || h === 'zh') return h;
+  if (body && typeof body.lang === 'string') {
+    const b = body.lang.toLowerCase();
+    if (b === 'en' || b === 'zh') return b;
+  }
+  return 'zh';
+}
+function msg(lang, key, params) {
+  const e = MSG[key];
+  let str = (e && (e[lang] || e.zh)) || key;
+  if (params) str = str.replace(/\{(\w+)\}/g, (m, k) => (params[k] !== undefined ? params[k] : m));
+  return str;
+}
+
 // ---------- 路由 ----------
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
@@ -215,22 +267,23 @@ const server = http.createServer(async (req, res) => {
   // 核销 (需登录, 到账进用户钱包余额)
   if (req.method === 'POST' && p === '/api/redeem') {
     const body = await readBody(req);
+    const lang = langOf(req, body);
     const user = userFromToken(req) || (body.token ? (() => { const s = tokens.get(body.token); return s && s.userId && s.exp > Date.now() ? data.users.find((u) => u.id === s.userId) : null; })() : null);
-    if (!user) return sendJson(res, 401, { ok: false, error: '请先登录后再核销' });
-    if (user.banned) return sendJson(res, 403, { ok: false, error: '此账号已被封禁，请联系客服@Aurejayz' });
+    if (!user) return sendJson(res, 401, { ok: false, error: msg(lang, 'loginFirstRedeem') });
+    if (user.banned) return sendJson(res, 403, { ok: false, error: msg(lang, 'banned') });
     const { no, code, amount } = body;
     const amt = Number(amount);
-    if (!AMOUNTS.includes(amt)) return sendJson(res, 400, { ok: false, error: '金额不在核销档位内' });
+    if (!AMOUNTS.includes(amt)) return sendJson(res, 400, { ok: false, error: msg(lang, 'amountNotInTiers') });
     const card = data.cards.find((c) => norm(c.no) === norm(no));
-    if (!card) return sendJson(res, 404, { ok: false, error: '卡号不存在, 请检查后重试' });
-    if (norm(card.code) !== norm(code)) return sendJson(res, 400, { ok: false, error: '卡密错误, 请检查后重试' });
-    if (card.amount !== amt) return sendJson(res, 400, { ok: false, error: `该卡面额为 $${card.amount}, 请选择 $${card.amount} 档位核销` });
-    if (card.status === 'used') return sendJson(res, 400, { ok: false, error: '该卡已核销完毕, 无法再次核销' });
+    if (!card) return sendJson(res, 404, { ok: false, error: msg(lang, 'cardNotFound') });
+    if (norm(card.code) !== norm(code)) return sendJson(res, 400, { ok: false, error: msg(lang, 'wrongCardCode') });
+    if (card.amount !== amt) return sendJson(res, 400, { ok: false, error: msg(lang, 'wrongTier', { amount: card.amount }) });
+    if (card.status === 'used') return sendJson(res, 400, { ok: false, error: msg(lang, 'cardUsedUp') });
     // 100$ 以上: 同一张卡每天只能核销一次, 每天 0 点刷新
     if (amt >= 100 && card.lastRedeemedAt && todayStr(card.lastRedeemedAt) === todayStr(Date.now())) {
       return sendJson(res, 400, {
         ok: false,
-        error: '该卡今日已核销, 明天 0 点后可再次核销',
+        error: msg(lang, 'redeemedToday'),
         nextAvailableAt: nextShanghaiMidnight(),
       });
     }
@@ -240,14 +293,14 @@ const server = http.createServer(async (req, res) => {
       credited = money(amt * 0.96); // 一次性核销完毕, 扣 4% 手续费, 实到 96%
       gross = amt;
       installment = 1;
-      installmentLabel = '一次性核销完毕';
+      installmentLabel = msg(lang, 'redeemOnce');
       card.status = 'used';
       card.redeemedCount = 1;
     } else {
       credited = money(amt * INSTALLMENT_RATE);
       gross = money(amt * 0.25); // 每期核销毛金额 = 面额的 25%
       installment = card.redeemedCount + 1;
-      installmentLabel = `第 ${installment} / ${INSTALLMENTS} 次核销`;
+      installmentLabel = msg(lang, 'redeemNth', { n: installment, total: INSTALLMENTS });
       card.redeemedCount = installment;
       card.status = installment >= INSTALLMENTS ? 'used' : 'partial';
     }
@@ -285,23 +338,25 @@ const server = http.createServer(async (req, res) => {
       balance: user.balance,
       nextAvailableAt: card.status === 'used' ? null : nextShanghaiMidnight(),
       // 100$ 以上 4 次共到账 96%: 每次核销面额的 25%, 扣 4% 手续费, 实到 24% (与 superwin 规则一致, 用户 2026-12-07 拍板剩 4% 当手续费)
-      note: amt >= 100 ? '每次核销 25%, 扣 4% 手续费, 实到 24%, 4 次共到账 96%' : '扣 4% 手续费, 实到 96%',
+      note: amt >= 100 ? msg(lang, 'noteSplit') : msg(lang, 'noteOnce'),
     });
   }
 
   // ---------- 用户账号 ----------
   // 注册
   if (req.method === 'POST' && p === '/api/auth/register') {
-    const { username, password, inviteCode } = await readBody(req);
+    const body = await readBody(req);
+    const lang = langOf(req, body);
+    const { username, password, inviteCode } = body;
     const name = String(username || '').trim();
-    if (!/^[A-Za-z0-9_\u4e00-\u9fa5]{3,20}$/.test(name)) return sendJson(res, 400, { ok: false, error: '用户名 3-20 位, 字母/数字/下划线/中文' });
-    if (!password || password.length < 6) return sendJson(res, 400, { ok: false, error: '密码至少 6 位' });
-    if (name.toLowerCase() === 'admin') return sendJson(res, 400, { ok: false, error: '该用户名不可注册' });
-    if (data.users.some((u) => u.username.toLowerCase() === name.toLowerCase())) return sendJson(res, 400, { ok: false, error: '用户名已被注册' });
+    if (!/^[A-Za-z0-9_\u4e00-\u9fa5]{3,20}$/.test(name)) return sendJson(res, 400, { ok: false, error: msg(lang, 'usernameFormat') });
+    if (!password || password.length < 6) return sendJson(res, 400, { ok: false, error: msg(lang, 'passwordTooShort') });
+    if (name.toLowerCase() === 'admin') return sendJson(res, 400, { ok: false, error: msg(lang, 'usernameReserved') });
+    if (data.users.some((u) => u.username.toLowerCase() === name.toLowerCase())) return sendJson(res, 400, { ok: false, error: msg(lang, 'usernameTaken') });
     let inviter = null;
     if (inviteCode) {
       inviter = data.users.find((u) => u.inviteCode === String(inviteCode).trim());
-      if (!inviter) return sendJson(res, 400, { ok: false, error: '邀请码不存在' });
+      if (!inviter) return sendJson(res, 400, { ok: false, error: msg(lang, 'inviteNotFound') });
     }
     const salt = newSalt();
     const fundSalt = newSalt();
@@ -321,10 +376,12 @@ const server = http.createServer(async (req, res) => {
 
   // 登录
   if (req.method === 'POST' && p === '/api/auth/login') {
-    const { username, password } = await readBody(req);
+    const body = await readBody(req);
+    const lang = langOf(req, body);
+    const { username, password } = body;
     const user = data.users.find((u) => u.username.toLowerCase() === String(username || '').trim().toLowerCase());
-    if (!user || hashPw(password || '', user.pwSalt) !== user.pwHash) return sendJson(res, 401, { ok: false, error: '用户名或密码错误' });
-    if (user.banned) return sendJson(res, 401, { ok: false, error: '此账号已被封禁，请联系客服@Aurejayz' });
+    if (!user || hashPw(password || '', user.pwSalt) !== user.pwHash) return sendJson(res, 401, { ok: false, error: msg(lang, 'wrongLogin') });
+    if (user.banned) return sendJson(res, 401, { ok: false, error: msg(lang, 'banned') });
     const token = crypto.randomBytes(24).toString('hex');
     tokens.set(token, { exp: Date.now() + USER_TOKEN_TTL, userId: user.id });
     return sendJson(res, 200, { ok: true, token, username: user.username, isAdmin: !!user.isAdmin });
@@ -332,9 +389,10 @@ const server = http.createServer(async (req, res) => {
 
   // 我的信息
   if (req.method === 'GET' && p === '/api/me') {
+    const lang = langOf(req);
     const user = userFromToken(req);
-    if (!user) return sendJson(res, 401, { ok: false, error: '请先登录' });
-    if (user.banned) return sendJson(res, 403, { ok: false, error: '此账号已被封禁，请联系客服@Aurejayz' });
+    if (!user) return sendJson(res, 401, { ok: false, error: msg(lang, 'loginFirst') });
+    if (user.banned) return sendJson(res, 403, { ok: false, error: msg(lang, 'banned') });
     return sendJson(res, 200, {
       ok: true,
       username: user.username,
@@ -352,12 +410,14 @@ const server = http.createServer(async (req, res) => {
 
   // 绑定 / 修改钱包地址 (TRC20)
   if (req.method === 'POST' && p === '/api/me/wallet') {
+    const body = await readBody(req);
+    const lang = langOf(req, body);
     const user = userFromToken(req);
-    if (!user) return sendJson(res, 401, { ok: false, error: '请先登录' });
-    const { address } = await readBody(req);
+    if (!user) return sendJson(res, 401, { ok: false, error: msg(lang, 'loginFirst') });
+    const { address } = body;
     const addr = String(address || '').trim();
     // TRC20 地址: T 开头, 33-34 位 base58 (标准是 34 位; superwin 上显示的那串是 33 位, 也放行, 用户自己核对)
-    if (!/^T[1-9A-HJ-NP-Za-km-z]{32,33}$/.test(addr)) return sendJson(res, 400, { ok: false, error: '钱包地址格式不对, 应为 TRC20 地址 (T 开头, 33-34 位)' });
+    if (!/^T[1-9A-HJ-NP-Za-km-z]{32,33}$/.test(addr)) return sendJson(res, 400, { ok: false, error: msg(lang, 'badWalletAddr') });
     user.walletAddress = addr;
     save();
     return sendJson(res, 200, { ok: true, walletAddress: addr });
@@ -365,11 +425,13 @@ const server = http.createServer(async (req, res) => {
 
   // 修改资金密码
   if (req.method === 'POST' && p === '/api/me/fund-password') {
+    const body = await readBody(req);
+    const lang = langOf(req, body);
     const user = userFromToken(req);
-    if (!user) return sendJson(res, 401, { ok: false, error: '请先登录' });
-    const { oldPassword, newPassword } = await readBody(req);
-    if (hashPw(oldPassword || '', user.fundSalt) !== user.fundHash) return sendJson(res, 400, { ok: false, error: '旧资金密码错误 (默认 666666)' });
-    if (!newPassword || newPassword.length < 6 || !/^\d{6,}$/.test(newPassword)) return sendJson(res, 400, { ok: false, error: '新资金密码至少 6 位数字' });
+    if (!user) return sendJson(res, 401, { ok: false, error: msg(lang, 'loginFirst') });
+    const { oldPassword, newPassword } = body;
+    if (hashPw(oldPassword || '', user.fundSalt) !== user.fundHash) return sendJson(res, 400, { ok: false, error: msg(lang, 'wrongOldFundPw') });
+    if (!newPassword || newPassword.length < 6 || !/^\d{6,}$/.test(newPassword)) return sendJson(res, 400, { ok: false, error: msg(lang, 'newFundPwFormat') });
     user.fundSalt = newSalt();
     user.fundHash = hashPw(newPassword, user.fundSalt);
     save();
@@ -378,30 +440,33 @@ const server = http.createServer(async (req, res) => {
 
   // 提现: 每天只能提一次, 24 小时内到账 (后台确认后标记已到账)
   if (req.method === 'POST' && p === '/api/me/withdraw') {
+    const body = await readBody(req);
+    const lang = langOf(req, body);
     const user = userFromToken(req);
-    if (!user) return sendJson(res, 401, { ok: false, error: '请先登录' });
-    if (user.banned) return sendJson(res, 403, { ok: false, error: '此账号已被封禁，请联系客服@Aurejayz' });
-    const { amount, fundPassword } = await readBody(req);
-    if (hashPw(fundPassword || '', user.fundSalt) !== user.fundHash) return sendJson(res, 400, { ok: false, error: '资金密码错误' });
-    if (!user.walletAddress) return sendJson(res, 400, { ok: false, error: '请先绑定钱包地址' });
+    if (!user) return sendJson(res, 401, { ok: false, error: msg(lang, 'loginFirst') });
+    if (user.banned) return sendJson(res, 403, { ok: false, error: msg(lang, 'banned') });
+    const { amount, fundPassword } = body;
+    if (hashPw(fundPassword || '', user.fundSalt) !== user.fundHash) return sendJson(res, 400, { ok: false, error: msg(lang, 'wrongFundPw') });
+    if (!user.walletAddress) return sendJson(res, 400, { ok: false, error: msg(lang, 'bindWalletFirst') });
     const amt = money(Number(amount));
-    if (!amt || amt <= 0) return sendJson(res, 400, { ok: false, error: '请输入提现金额' });
-    if (amt > user.balance) return sendJson(res, 400, { ok: false, error: '余额不足' });
+    if (!amt || amt <= 0) return sendJson(res, 400, { ok: false, error: msg(lang, 'enterAmount') });
+    if (amt > user.balance) return sendJson(res, 400, { ok: false, error: msg(lang, 'insufficientBalance') });
     const today = todayStr();
     if (data.withdrawals.some((w) => w.username === user.username && todayStr(w.at) === today)) {
-      return sendJson(res, 400, { ok: false, error: '每天只能提现一次, 今天已提过' });
+      return sendJson(res, 400, { ok: false, error: msg(lang, 'withdrawOncePerDay') });
     }
     user.balance = money(user.balance - amt);
     const wd = { id: crypto.randomUUID(), username: user.username, amount: amt, address: user.walletAddress, status: 'pending', at: Date.now(), completedAt: null };
     data.withdrawals.unshift(wd);
     save();
-    return sendJson(res, 200, { ok: true, balance: user.balance, withdrawal: wd, note: '提现申请已提交, 24 小时内到账' });
+    return sendJson(res, 200, { ok: true, balance: user.balance, withdrawal: wd, note: msg(lang, 'withdrawSubmitted') });
   }
 
   // 我的记录: 核销记录 + 提现记录
   if (req.method === 'GET' && p === '/api/me/records') {
+    const lang = langOf(req);
     const user = userFromToken(req);
-    if (!user) return sendJson(res, 401, { ok: false, error: '请先登录' });
+    if (!user) return sendJson(res, 401, { ok: false, error: msg(lang, 'loginFirst') });
     return sendJson(res, 200, {
       ok: true,
       redeems: data.records.filter((r) => r.username === user.username).slice(0, 100),
@@ -411,7 +476,8 @@ const server = http.createServer(async (req, res) => {
 
   // 后台: 用户列表 + 提现申请
   if (req.method === 'GET' && p === '/api/admin/users') {
-    if (!authed()) return sendJson(res, 401, { ok: false, error: '请先登录后台' });
+    const lang = langOf(req);
+    if (!authed()) return sendJson(res, 401, { ok: false, error: msg(lang, 'loginAdminFirst') });
     return sendJson(res, 200, {
       ok: true,
       users: data.users.map((u) => ({
@@ -426,11 +492,13 @@ const server = http.createServer(async (req, res) => {
 
   // 后台: 封禁 / 解封账号 (封禁后立即踢掉该账号的登录)
   if (req.method === 'POST' && p === '/api/admin/ban') {
-    if (!authed()) return sendJson(res, 401, { ok: false, error: '请先登录后台' });
-    const { username, banned } = await readBody(req);
+    const body = await readBody(req);
+    const lang = langOf(req, body);
+    if (!authed()) return sendJson(res, 401, { ok: false, error: msg(lang, 'loginAdminFirst') });
+    const { username, banned } = body;
     const target = data.users.find((u) => u.username === username);
-    if (!target) return sendJson(res, 404, { ok: false, error: '用户不存在' });
-    if (target.username === 'admin') return sendJson(res, 400, { ok: false, error: '不能封禁管理员账号' });
+    if (!target) return sendJson(res, 404, { ok: false, error: msg(lang, 'userNotFound') });
+    if (target.username === 'admin') return sendJson(res, 400, { ok: false, error: msg(lang, 'cannotBanAdmin') });
     target.banned = !!banned;
     if (target.banned) {
       for (const [t, s] of tokens) if (s.userId === target.id) tokens.delete(t);
@@ -441,10 +509,12 @@ const server = http.createServer(async (req, res) => {
 
   // 后台: 设为代理 / 取消代理 (只有开通代理的人才能拿分成)
   if (req.method === 'POST' && p === '/api/admin/agent') {
-    if (!authed()) return sendJson(res, 401, { ok: false, error: '请先登录后台' });
-    const { username, isAgent } = await readBody(req);
+    const body = await readBody(req);
+    const lang = langOf(req, body);
+    if (!authed()) return sendJson(res, 401, { ok: false, error: msg(lang, 'loginAdminFirst') });
+    const { username, isAgent } = body;
     const target = data.users.find((u) => u.username === username);
-    if (!target) return sendJson(res, 404, { ok: false, error: '用户不存在' });
+    if (!target) return sendJson(res, 404, { ok: false, error: msg(lang, 'userNotFound') });
     target.isAgent = !!isAgent;
     save();
     return sendJson(res, 200, { ok: true, isAgent: target.isAgent });
@@ -452,10 +522,12 @@ const server = http.createServer(async (req, res) => {
 
   // 后台: 确认提现已到账
   if (req.method === 'POST' && p === '/api/admin/withdrawal-complete') {
-    if (!authed()) return sendJson(res, 401, { ok: false, error: '请先登录后台' });
-    const { id } = await readBody(req);
+    const body = await readBody(req);
+    const lang = langOf(req, body);
+    if (!authed()) return sendJson(res, 401, { ok: false, error: msg(lang, 'loginAdminFirst') });
+    const { id } = body;
     const wd = data.withdrawals.find((w) => w.id === id);
-    if (!wd) return sendJson(res, 404, { ok: false, error: '找不到该提现申请' });
+    if (!wd) return sendJson(res, 404, { ok: false, error: msg(lang, 'withdrawalNotFound') });
     wd.status = 'completed';
     wd.completedAt = Date.now();
     save();
@@ -464,11 +536,13 @@ const server = http.createServer(async (req, res) => {
 
   // 批量生成卡
   if (req.method === 'POST' && p === '/api/admin/generate') {
-    if (!authed()) return sendJson(res, 401, { ok: false, error: '请先登录后台' });
-    const { amount, count } = await readBody(req);
+    const body = await readBody(req);
+    const lang = langOf(req, body);
+    if (!authed()) return sendJson(res, 401, { ok: false, error: msg(lang, 'loginAdminFirst') });
+    const { amount, count } = body;
     const amt = Number(amount);
     const n = Math.min(Math.max(parseInt(count) || 1, 1), 500);
-    if (!AMOUNTS.includes(amt)) return sendJson(res, 400, { ok: false, error: '金额不在档位内' });
+    if (!AMOUNTS.includes(amt)) return sendJson(res, 400, { ok: false, error: msg(lang, 'amountNotInTiers') });
     const made = [];
     const existing = new Set(data.cards.map((c) => norm(c.no)));
     for (let i = 0; i < n; i++) {
@@ -485,8 +559,10 @@ const server = http.createServer(async (req, res) => {
 
   // 批量导入已有的卡 (每行: 卡号,卡密,金额 或 卡号 卡密 金额)
   if (req.method === 'POST' && p === '/api/admin/import') {
-    if (!authed()) return sendJson(res, 401, { ok: false, error: '请先登录后台' });
-    const { text } = await readBody(req);
+    const body = await readBody(req);
+    const lang = langOf(req, body);
+    if (!authed()) return sendJson(res, 401, { ok: false, error: msg(lang, 'loginAdminFirst') });
+    const { text } = body;
     const lines = String(text || '').split('\n').map((l) => l.trim()).filter(Boolean);
     const existing = new Set(data.cards.map((c) => norm(c.no)));
     const imported = [];
@@ -508,7 +584,8 @@ const server = http.createServer(async (req, res) => {
 
   // 卡列表 + 核销记录
   if (req.method === 'GET' && p === '/api/admin/cards') {
-    if (!authed()) return sendJson(res, 401, { ok: false, error: '请先登录后台' });
+    const lang = langOf(req);
+    if (!authed()) return sendJson(res, 401, { ok: false, error: msg(lang, 'loginAdminFirst') });
     const q = (url.searchParams.get('q') || '').toLowerCase();
     let list = data.cards;
     if (q) list = list.filter((c) => c.no.toLowerCase().includes(q) || c.code.toLowerCase().includes(q));
