@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>记录 - 卡密核销中心</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <div class="logo">卡密<b>核销中心</b></div>
+    <nav>
+      <a href="index.html">首页</a>
+      <a href="redeem.html">核销卡密</a>
+      <a href="records.html" class="on">记录</a>
+      <a href="profile.html">我的</a>
+      <a href="admin.html" id="adminNav" style="display:none">后台管理</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="panel" id="needLogin" style="display:none">
+    <h2>请先登录</h2>
+    <div class="sub">登录后才能查看你的核销记录和提现记录</div>
+    <button class="btn small" onclick="location.href='profile.html'">去登录 / 注册</button>
+  </div>
+
+  <div id="recArea" style="display:none">
+    <div class="panel">
+      <div class="tabs">
+        <button class="tab on" id="tabRedeem" onclick="showTab('redeem')">核销记录</button>
+        <button class="tab" id="tabWithdraw" onclick="showTab('withdraw')">提现记录</button>
+      </div>
+      <div id="redeemList" style="overflow-x:auto">
+        <table>
+          <thead><tr><th>卡号</th><th>面额</th><th>第几次</th><th>到账</th><th>时间</th></tr></thead>
+          <tbody id="redeemRows"></tbody>
+        </table>
+      </div>
+      <div id="withdrawList" style="display:none;overflow-x:auto">
+        <table>
+          <thead><tr><th>金额</th><th>提现地址</th><th>状态</th><th>申请时间</th><th>到账时间</th></tr></thead>
+          <tbody id="withdrawRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>卡密核销中心 · 请妥善保管您的卡号与卡密</footer>
+
+<script>
+const token = localStorage.getItem('userToken') || '';
+if (sessionStorage.getItem('adminToken')) document.getElementById('adminNav').style.display = '';
+const $ = id => document.getElementById(id);
+const fmtTime = ts => new Date(ts).toLocaleString('zh-CN', { hour12: false });
+function showTab(which) {
+  $('tabRedeem').classList.toggle('on', which === 'redeem');
+  $('tabWithdraw').classList.toggle('on', which === 'withdraw');
+  $('redeemList').style.display = which === 'redeem' ? 'block' : 'none';
+  $('withdrawList').style.display = which === 'withdraw' ? 'block' : 'none';
+}
+async function load() {
+  if (!token) { $('needLogin').style.display = 'block'; return; }
+  const r = await fetch('/api/me/records', { headers: { 'x-user-token': token } });
+  const d = await r.json();
+  if (!d.ok) { $('needLogin').style.display = 'block'; return; }
+  $('recArea').style.display = 'block';
+  $('redeemRows').innerHTML = d.redeems.map(x =>
+    `<tr><td class="mono">${x.cardNo}</td><td>$${x.amount.toLocaleString()}</td><td>第 ${x.installment} 次</td><td>$${x.credited.toLocaleString()}</td><td>${fmtTime(x.at)}</td></tr>`
+  ).join('') || '<tr><td colspan="5" style="color:var(--muted)">暂无核销记录</td></tr>';
+  $('withdrawRows').innerHTML = d.withdrawals.map(w =>
+    `<tr><td>$${w.amount.toLocaleString()}</td><td class="mono">${w.address}</td><td>${w.status === 'completed' ? '<span class="tag used">已到账</span>' : '<span class="tag partial">处理中 (24小时内到账)</span>'}</td><td>${fmtTime(w.at)}</td><td>${w.completedAt ? fmtTime(w.completedAt) : '-'}</td></tr>`
+  ).join('') || '<tr><td colspan="5" style="color:var(--muted)">暂无提现记录</td></tr>';
+}
+load();
+</script>
+</body>
+</html>

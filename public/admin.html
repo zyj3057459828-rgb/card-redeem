@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>后台管理 - 卡密核销中心</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <div class="logo">卡密<b>核销中心</b></div>
+    <nav>
+      <a href="index.html">首页</a>
+      <a href="redeem.html">核销卡密</a>
+      <a href="records.html">记录</a>
+      <a href="profile.html">我的</a>
+      <a href="admin.html" id="adminNav" class="on" style="display:none">后台管理</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- 登录 -->
+  <div class="panel" id="loginPanel">
+    <h2>后台登录</h2>
+    <div class="sub">默认密码 admin888, 可在服务器 data.json 里修改 adminPassword</div>
+    <div class="field"><input id="pwd" type="password" placeholder="输入后台密码" onkeydown="if(event.key==='Enter')login()"></div>
+    <button class="btn" onclick="login()">登录后台</button>
+    <div class="result" id="loginErr"></div>
+  </div>
+
+  <!-- 管理区 -->
+  <div id="adminArea" style="display:none">
+    <div class="stat-grid">
+      <div class="stat"><div class="n" id="stTotal">0</div><div class="t">卡总数</div></div>
+      <div class="stat"><div class="n" id="stUnused">0</div><div class="t">未使用</div></div>
+      <div class="stat"><div class="n" id="stPartial">0</div><div class="t">核销中 (分期)</div></div>
+      <div class="stat"><div class="n" id="stUsed">0</div><div class="t">已核销完</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>卡号卡密生成器</h2>
+      <div class="sub">面额与核销档位完全一致: 普通区 $2–$25000, 高级区 $30000 / $50000 / $100000 · 生成后即可在核销页使用</div>
+      <div class="row">
+        <div class="field"><label>面额</label><select id="genAmount"></select></div>
+        <div class="field"><label>数量 (1-500)</label><input id="genCount" type="number" value="10" min="1" max="500"></div>
+        <button class="btn small" style="margin-bottom:2px" onclick="generate()">生成</button>
+      </div>
+      <div class="result" id="genResult"></div>
+      <div id="genActions" style="display:none;margin-top:12px">
+        <button class="btn small" onclick="copyAllGenerated()">复制全部</button>
+        <button class="btn small ghost" onclick="downloadGenerated()">下载 TXT</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>导入已有卡密</h2>
+      <div class="sub">如果你自己已经生成了卡号卡密, 每行一个, 格式: 卡号,卡密,金额 (例如 SW-1234-5678-9012,ABCD-EFGH-IJKL-MNOP,100)</div>
+      <div class="field"><textarea id="importText" rows="4" placeholder="SW-0001-0002-0003,ABCD-EFGH-IJKL-MNOP,100"></textarea></div>
+      <button class="btn small" onclick="importCards()">导入</button>
+      <div class="result" id="importResult"></div>
+    </div>
+
+    <div class="panel">
+      <h2>卡密列表</h2>
+      <div class="row" style="margin-bottom:14px">
+        <div class="field"><input id="q" placeholder="搜索卡号 / 卡密" oninput="loadCards()"></div>
+        <button class="btn small" style="margin-bottom:2px" onclick="loadCards()">刷新</button>
+      </div>
+      <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>卡号</th><th>卡密</th><th>面额</th><th>状态</th><th>已核销</th><th>到账</th><th>创建时间</th><th></th></tr></thead>
+        <tbody id="cardRows"></tbody>
+      </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>核销记录</h2>
+      <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>卡号</th><th>面额</th><th>第几次</th><th>到账</th><th>时间</th></tr></thead>
+        <tbody id="recRows"></tbody>
+      </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>用户列表</h2>
+      <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>用户名</th><th>邀请码</th><th>邀请人</th><th>邀请人数</th><th>余额</th><th>累计核销</th><th>钱包地址</th><th>注册时间</th></tr></thead>
+        <tbody id="userRows"></tbody>
+      </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>提现申请</h2>
+      <div class="sub">用户每天只能提现一次, 24 小时内到账; 收到 USDT 后点“确认已到账”</div>
+      <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>用户名</th><th>金额</th><th>提现地址</th><th>状态</th><th>申请时间</th><th></th></tr></thead>
+        <tbody id="wdRows"></tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>卡密核销中心 · 后台仅供管理员使用</footer>
+
+<script>
+const AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000, 30000, 50000, 100000];
+const NORMAL_AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000];
+const VIP_AMOUNTS = [30000, 50000, 100000];
+const sel = document.getElementById('genAmount');
+[['普通区', NORMAL_AMOUNTS], ['高级区', VIP_AMOUNTS]].forEach(([label, list]) => {
+  const g = document.createElement('optgroup');
+  g.label = label;
+  list.forEach(a => { const o = document.createElement('option'); o.value = a; o.textContent = '$' + a.toLocaleString(); g.appendChild(o); });
+  sel.appendChild(g);
+});
+sel.value = '100';
+let lastGenerated = [];
+
+let token = sessionStorage.getItem('adminToken') || '';
+if (token) document.getElementById('adminNav').style.display = '';
+if (token) { document.getElementById('loginPanel').style.display = 'none'; document.getElementById('adminArea').style.display = 'block'; loadCards(); }
+
+async function login() {
+  const pwd = document.getElementById('pwd').value;
+  const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pwd }) });
+  const d = await r.json();
+  if (!d.ok) { const e = document.getElementById('loginErr'); e.className = 'result err'; e.textContent = d.error; return; }
+  token = d.token;
+  sessionStorage.setItem('adminToken', token);
+  document.getElementById('loginPanel').style.display = 'none';
+  document.getElementById('adminArea').style.display = 'block';
+  document.getElementById('adminNav').style.display = '';
+  loadCards();
+}
+
+const statusTag = s => s === 'unused' ? '<span class="tag unused">未使用</span>' : s === 'partial' ? '<span class="tag partial">核销中</span>' : '<span class="tag used">已核销完</span>';
+const fmtTime = ts => new Date(ts).toLocaleString('zh-CN', { hour12: false });
+
+async function loadCards() {
+  const q = document.getElementById('q').value;
+  const r = await fetch('/api/admin/cards?token=' + token + '&q=' + encodeURIComponent(q));
+  const d = await r.json();
+  if (!d.ok) { sessionStorage.removeItem('adminToken'); location.reload(); return; }
+  document.getElementById('stTotal').textContent = d.total;
+  document.getElementById('stUnused').textContent = d.unused;
+  document.getElementById('stPartial').textContent = d.partial;
+  document.getElementById('stUsed').textContent = d.used;
+  document.getElementById('cardRows').innerHTML = d.cards.map(c =>
+    `<tr><td class="mono">${c.no}</td><td class="mono">${c.code}</td><td>$${c.amount.toLocaleString()}</td><td>${statusTag(c.status)}</td><td>${c.redeemedCount}${c.amount >= 100 ? ' / 4' : ' / 1'}</td><td>$${c.creditedTotal.toLocaleString()}</td><td>${fmtTime(c.createdAt)}</td><td><button class="btn small ghost" onclick="copyCard('${c.no}','${c.code}')">复制</button></td></tr>`
+  ).join('') || '<tr><td colspan="8" style="color:var(--muted)">暂无卡密, 先生成一批</td></tr>';
+  document.getElementById('recRows').innerHTML = d.records.map(x =>
+    `<tr><td class="mono">${x.cardNo}</td><td>$${x.amount.toLocaleString()}</td><td>第 ${x.installment} 次</td><td>$${x.credited.toLocaleString()}</td><td>${fmtTime(x.at)}</td></tr>`
+  ).join('') || '<tr><td colspan="5" style="color:var(--muted)">暂无核销记录</td></tr>';
+  loadUsers();
+}
+
+async function loadUsers() {
+  const r = await fetch('/api/admin/users?token=' + token);
+  const d = await r.json();
+  if (!d.ok) return;
+  document.getElementById('userRows').innerHTML = d.users.map(u =>
+    `<tr><td>${u.username}</td><td class="mono">${u.inviteCode}</td><td>${u.invitedBy || '-'}</td><td>${u.invitedCount}</td><td>$${u.balance.toLocaleString()}</td><td>$${u.totalRedeemed.toLocaleString()}</td><td class="mono">${u.walletAddress || '-'}</td><td>${fmtTime(u.createdAt)}</td></tr>`
+  ).join('') || '<tr><td colspan="8" style="color:var(--muted)">暂无注册用户</td></tr>';
+  document.getElementById('wdRows').innerHTML = d.withdrawals.map(w =>
+    `<tr><td>${w.username}</td><td>$${w.amount.toLocaleString()}</td><td class="mono">${w.address}</td><td>${w.status === 'completed' ? '<span class="tag used">已到账</span>' : '<span class="tag partial">待处理</span>'}</td><td>${fmtTime(w.at)}</td><td>${w.status === 'pending' ? `<button class="btn small" onclick="completeWd('${w.id}')">确认已到账</button>` : ''}</td></tr>`
+  ).join('') || '<tr><td colspan="6" style="color:var(--muted)">暂无提现申请</td></tr>';
+}
+
+async function completeWd(id) {
+  const r = await fetch('/api/admin/withdrawal-complete?token=' + token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+  const d = await r.json();
+  if (d.ok) loadUsers(); else alert(d.error);
+}
+
+function copyCard(no, code) {
+  navigator.clipboard.writeText(no + ' ' + code).then(() => alert('已复制: ' + no + ' ' + code));
+}
+
+async function generate() {
+  const amount = +document.getElementById('genAmount').value;
+  const count = +document.getElementById('genCount').value || 1;
+  const r = await fetch('/api/admin/generate?token=' + token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount, count }) });
+  const d = await r.json();
+  const el = document.getElementById('genResult');
+  if (!d.ok) { el.className = 'result err'; el.textContent = d.error; return; }
+  lastGenerated = d.cards;
+  el.className = 'result ok';
+  el.innerHTML = `已生成 ${d.cards.length} 张 $${amount.toLocaleString()} 卡<br>` +
+    d.cards.map(c => `<span class="mono" style="font-family:ui-monospace,Menlo,monospace">${c.no} &nbsp; ${c.code}</span>`).join('<br>');
+  document.getElementById('genActions').style.display = 'block';
+  loadCards();
+}
+
+function generatedText() {
+  return lastGenerated.map(c => `${c.no},${c.code},${c.amount}`).join('\n');
+}
+function copyAllGenerated() {
+  navigator.clipboard.writeText(generatedText()).then(() => alert('已复制全部 ' + lastGenerated.length + ' 张卡'));
+}
+function downloadGenerated() {
+  const blob = new Blob([generatedText()], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'cards-' + Date.now() + '.txt';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+async function importCards() {
+  const text = document.getElementById('importText').value;
+  const r = await fetch('/api/admin/import?token=' + token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+  const d = await r.json();
+  const el = document.getElementById('importResult');
+  if (!d.ok) { el.className = 'result err'; el.textContent = d.error; return; }
+  el.className = 'result ok';
+  el.textContent = `导入成功 ${d.imported} 张, 失败 ${d.failed} 行` + (d.failed ? ' (面额不在档位内或卡号已存在)' : '');
+  loadCards();
+}
+</script>
+</body>
+</html>

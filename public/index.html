@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卡密核销中心</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <div class="logo">卡密<b>核销中心</b></div>
+    <nav>
+      <a href="index.html" class="on">首页</a>
+      <a href="redeem.html">核销卡密</a>
+      <a href="records.html">记录</a>
+      <a href="profile.html">我的</a>
+      <a href="admin.html" id="adminNav" style="display:none">后台管理</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <section class="hero">
+    <div class="label">全平台累计核销金额</div>
+    <div class="live"><i></i>实时增长中</div>
+    <div class="total"><small>$</small><span id="total">0.00</span></div>
+    <div class="rate">每小时核销约 <b>$100,000</b> · 平均每秒约 <b>$27.78</b></div>
+  </section>
+
+  <div class="panel">
+    <h2>选择核销金额</h2>
+    <div class="sub">点击金额, 进入核销页输入卡号和卡密</div>
+    <div class="amounts" id="amounts"></div>
+  </div>
+
+  <div class="panel">
+    <h2>最新核销动态</h2>
+    <div class="sub">全平台实时核销记录</div>
+    <ul class="feed" id="feed"></ul>
+  </div>
+
+  <div class="panel">
+    <h2>核销规则</h2>
+    <button class="btn small" id="ruleBtn" onclick="toggleRules()">查看核销规则</button>
+    <div class="sub" id="ruleSummary" style="display:none;line-height:2;margin-top:14px">
+      · 20$ 及以下: 一次到账<br>
+      · 100$ 及以上: 分 4 次, 每天 1 次, 每次到账 24%, 4 次共 96%
+    </div>
+  </div>
+</div>
+
+<footer>卡密核销中心 · 请妥善保管您的卡号与卡密</footer>
+
+<script>
+const AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000, 30000, 50000, 100000];
+const NORMAL_AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000];
+const VIP_AMOUNTS = [30000, 50000, 100000];
+const box = document.getElementById('amounts');
+if (sessionStorage.getItem('adminToken')) document.getElementById('adminNav').style.display = '';
+function amountBtn(a) {
+  const b = document.createElement('button');
+  b.innerHTML = '$' + a.toLocaleString() + '<small>' + (a <= 20 ? '一次到账' : '分 4 次 · 每次 24%') + '</small>';
+  b.onclick = () => location.href = 'redeem.html?amount=' + a;
+  return b;
+}
+[['普通区', NORMAL_AMOUNTS], ['高级区', VIP_AMOUNTS]].forEach(([label, list]) => {
+  const h = document.createElement('div');
+  h.textContent = label;
+  h.style.cssText = 'grid-column: 1 / -1; color: var(--muted); font-size: 14px; letter-spacing: 2px; margin-top: 6px;';
+  box.appendChild(h);
+  list.forEach(a => box.appendChild(amountBtn(a)));
+});
+
+const fmt = n => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function toggleRules() {
+  const s = document.getElementById('ruleSummary');
+  const b = document.getElementById('ruleBtn');
+  const show = s.style.display === 'none';
+  s.style.display = show ? 'block' : 'none';
+  b.textContent = show ? '收起核销规则' : '查看核销规则';
+}
+let total = 0, shown = 0;
+function tick() {
+  // 本地平滑动画: 向目标值靠近, 后台每 2 秒真实增长一次
+  shown += (total - shown) * 0.25 + (total - shown > 0 ? 0.5 : 0);
+  if (Math.abs(total - shown) < 0.01) shown = total;
+  document.getElementById('total').textContent = fmt(shown);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+
+function timeAgo(ts) {
+  const s = Math.floor((Date.now() - ts) / 1000);
+  if (s < 60) return s + ' 秒前';
+  if (s < 3600) return Math.floor(s / 60) + ' 分钟前';
+  return Math.floor(s / 3600) + ' 小时前';
+}
+async function load() {
+  try {
+    const r = await fetch('/api/stats');
+    const d = await r.json();
+    total = d.total;
+    document.getElementById('feed').innerHTML = d.feed.map(f =>
+      `<li><span class="mono">${f.cardNoMasked}</span><span>核销 $${f.amount.toLocaleString()} · 到账 <span class="amt">$${f.credited.toLocaleString()}</span></span><span class="time">${timeAgo(f.at)}</span></li>`
+    ).join('');
+  } catch (e) { /* 网络失败时保持旧数据 */ }
+}
+load();
+setInterval(load, 3000);
+</script>
+</body>
+</html>

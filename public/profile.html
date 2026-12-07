@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的 - 卡密核销中心</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <div class="logo">卡密<b>核销中心</b></div>
+    <nav>
+      <a href="index.html">首页</a>
+      <a href="redeem.html">核销卡密</a>
+      <a href="records.html">记录</a>
+      <a href="profile.html" class="on">我的</a>
+      <a href="admin.html" id="adminNav" style="display:none">后台管理</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- 未登录: 登录 / 注册 -->
+  <div class="panel" id="authPanel">
+    <div class="tabs">
+      <button class="tab on" id="tabLogin" onclick="showTab('login')">登录</button>
+      <button class="tab" id="tabRegister" onclick="showTab('register')">注册</button>
+    </div>
+    <div id="loginBox">
+      <div class="field"><label>用户名</label><input id="loginUser" placeholder="输入用户名" autocomplete="off"></div>
+      <div class="field"><label>密码</label><input id="loginPass" type="password" placeholder="输入密码" onkeydown="if(event.key==='Enter')login()"></div>
+      <button class="btn" onclick="login()">登录</button>
+    </div>
+    <div id="registerBox" style="display:none">
+      <div class="field"><label>用户名 (3-20 位)</label><input id="regUser" placeholder="输入用户名" autocomplete="off"></div>
+      <div class="field"><label>密码 (至少 6 位)</label><input id="regPass" type="password" placeholder="输入密码"></div>
+      <div class="field"><label>邀请码 (选填)</label><input id="regInvite" placeholder="有邀请码就填, 没有不填" autocomplete="off"></div>
+      <button class="btn" onclick="register()">注册账号</button>
+    </div>
+    <div class="result" id="authErr"></div>
+  </div>
+
+  <!-- 已登录 -->
+  <div id="meArea" style="display:none">
+    <div class="stat-grid">
+      <div class="stat"><div class="n" id="meBalance">$0.00</div><div class="t">钱包余额 (USDT)</div></div>
+      <div class="stat"><div class="n" id="meRedeemed">$0.00</div><div class="t">累计已核销</div></div>
+      <div class="stat"><div class="n" id="meWithdrawn">$0.00</div><div class="t">累计已提现</div></div>
+      <div class="stat"><div class="n" id="meInvited">0</div><div class="t">我邀请的人</div></div>
+    </div>
+
+    <div class="panel">
+      <h2>我的邀请码</h2>
+      <div class="sub">把邀请码发给朋友, 注册时填你的邀请码</div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <span id="meInviteCode" style="font-size:30px;font-weight:800;color:var(--gold);letter-spacing:4px;font-family:ui-monospace,Menlo,monospace">------</span>
+        <button class="btn small" onclick="copyInvite()">复制邀请码</button>
+      </div>
+      <div class="sub" id="invitedByLine" style="margin-top:10px"></div>
+      <div style="margin-top:14px"><button class="btn small ghost" onclick="logout()">退出登录</button></div>
+    </div>
+
+    <div class="panel">
+      <h2>钱包地址 (提现用)</h2>
+      <div class="sub">链类型固定 TRC20, 提现的 USDT 打到这个地址</div>
+      <div class="field"><input id="walletAddr" placeholder="T 开头的 TRC20 地址, 33-34 位" autocomplete="off" spellcheck="false"></div>
+      <button class="btn small" onclick="saveWallet()">保存钱包地址</button>
+      <div class="result" id="walletResult"></div>
+    </div>
+
+    <div class="panel">
+      <h2>提现</h2>
+      <div class="sub">每天只能提现一次, 24 小时内到账 · 提现金额不能超过钱包余额</div>
+      <div class="field"><label>提现金额 (USDT)</label><input id="wdAmount" type="number" min="0" step="0.01" placeholder="输入提现金额"></div>
+      <div class="field"><label>资金密码</label><input id="wdFundPass" type="password" placeholder="默认资金密码 666666"></div>
+      <button class="btn" onclick="withdraw()">提交提现</button>
+      <div class="result" id="wdResult"></div>
+    </div>
+
+    <div class="panel">
+      <h2>修改资金密码</h2>
+      <div class="sub">资金密码只用于提现, 默认 666666</div>
+      <div class="field"><input id="fpOld" type="password" placeholder="旧资金密码"></div>
+      <div class="field"><input id="fpNew" type="password" placeholder="新资金密码 (至少 6 位数字)"></div>
+      <button class="btn small" onclick="changeFundPass()">修改资金密码</button>
+      <div class="result" id="fpResult"></div>
+    </div>
+  </div>
+</div>
+
+<footer>卡密核销中心 · 请妥善保管您的卡号与卡密</footer>
+
+<script>
+let token = localStorage.getItem('userToken') || '';
+if (sessionStorage.getItem('adminToken')) document.getElementById('adminNav').style.display = '';
+const $ = id => document.getElementById(id);
+const money = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function showTab(which) {
+  $('tabLogin').classList.toggle('on', which === 'login');
+  $('tabRegister').classList.toggle('on', which === 'register');
+  $('loginBox').style.display = which === 'login' ? 'block' : 'none';
+  $('registerBox').style.display = which === 'register' ? 'block' : 'none';
+  $('authErr').className = 'result'; $('authErr').textContent = '';
+}
+function authError(msg) { const e = $('authErr'); e.className = 'result err'; e.textContent = msg; }
+
+async function login() {
+  const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('loginUser').value, password: $('loginPass').value }) });
+  const d = await r.json();
+  if (!d.ok) return authError(d.error);
+  token = d.token; localStorage.setItem('userToken', token);
+  loadMe();
+}
+async function register() {
+  const r = await fetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('regUser').value, password: $('regPass').value, inviteCode: $('regInvite').value }) });
+  const d = await r.json();
+  if (!d.ok) return authError(d.error);
+  token = d.token; localStorage.setItem('userToken', token);
+  loadMe();
+}
+function logout() { token = ''; localStorage.removeItem('userToken'); location.reload(); }
+
+async function loadMe() {
+  const r = await fetch('/api/me', { headers: { 'x-user-token': token } });
+  const d = await r.json();
+  if (!d.ok) { token = ''; localStorage.removeItem('userToken'); $('authPanel').style.display = 'block'; $('meArea').style.display = 'none'; return; }
+  $('authPanel').style.display = 'none';
+  $('meArea').style.display = 'block';
+  $('meBalance').textContent = money(d.balance);
+  $('meRedeemed').textContent = money(d.totalRedeemed);
+  $('meWithdrawn').textContent = money(d.totalWithdrawn);
+  $('meInvited').textContent = d.invitedCount;
+  $('meInviteCode').textContent = d.inviteCode;
+  $('walletAddr').value = d.walletAddress || '';
+  $('invitedByLine').textContent = d.invitedBy ? '我是通过邀请码注册的, 邀请人: ' + d.invitedBy : '';
+}
+function copyInvite() { navigator.clipboard.writeText($('meInviteCode').textContent).then(() => alert('邀请码已复制: ' + $('meInviteCode').textContent)); }
+
+async function saveWallet() {
+  const r = await fetch('/api/me/wallet', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': token }, body: JSON.stringify({ address: $('walletAddr').value }) });
+  const d = await r.json();
+  const el = $('walletResult');
+  el.className = 'result ' + (d.ok ? 'ok' : 'err');
+  el.textContent = d.ok ? '钱包地址已保存' : d.error;
+}
+async function withdraw() {
+  const r = await fetch('/api/me/withdraw', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': token }, body: JSON.stringify({ amount: $('wdAmount').value, fundPassword: $('wdFundPass').value }) });
+  const d = await r.json();
+  const el = $('wdResult');
+  el.className = 'result ' + (d.ok ? 'ok' : 'err');
+  el.textContent = d.ok ? `提现申请已提交: $${Number(d.withdrawal.amount).toLocaleString()}, 24 小时内到账到 ${d.withdrawal.address} · 当前余额 ${money(d.balance)}` : d.error;
+  if (d.ok) loadMe();
+}
+async function changeFundPass() {
+  const r = await fetch('/api/me/fund-password', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': token }, body: JSON.stringify({ oldPassword: $('fpOld').value, newPassword: $('fpNew').value }) });
+  const d = await r.json();
+  const el = $('fpResult');
+  el.className = 'result ' + (d.ok ? 'ok' : 'err');
+  el.textContent = d.ok ? '资金密码已修改' : d.error;
+}
+
+if (token) loadMe();
+</script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>核销卡密 - 卡密核销中心</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <div class="logo">卡密<b>核销中心</b></div>
+    <nav>
+      <a href="index.html">首页</a>
+      <a href="redeem.html" class="on">核销卡密</a>
+      <a href="records.html">记录</a>
+      <a href="profile.html">我的</a>
+      <a href="admin.html" id="adminNav" style="display:none">后台管理</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="panel" id="loginNotice" style="display:none">
+    <h2>请先登录</h2>
+    <div class="sub">核销到账会进入你的钱包余额, 需要先登录账号</div>
+    <button class="btn small" onclick="location.href='profile.html'">去登录 / 注册</button>
+  </div>
+
+  <div class="panel">
+    <h2>1 · 选择核销金额</h2>
+    <div class="sub">20$ 及以下一次性到账 · 100$ 及以上分 4 次, 每天核销 1 次, 每次到账 24%</div>
+    <div class="amounts" id="amounts"></div>
+  </div>
+
+  <div class="panel" id="formPanel" style="display:none">
+    <h2>2 · 输入卡号与卡密</h2>
+    <div class="sub">当前档位: <b id="curAmount" style="color:var(--gold)">$0</b> <span id="ruleText"></span></div>
+    <div class="field">
+      <label>卡号</label>
+      <input id="cardNo" placeholder="例如 SW-1234-5678-9012" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label>卡密</label>
+      <input id="cardCode" placeholder="例如 ABCD-EFGH-IJKL-MNOP" autocomplete="off" spellcheck="false">
+    </div>
+    <button class="btn" id="submitBtn" onclick="redeem()">立即核销</button>
+    <div class="result" id="result"></div>
+  </div>
+</div>
+
+<footer>卡密核销中心 · 请妥善保管您的卡号与卡密</footer>
+
+<script>
+const AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000, 30000, 50000, 100000];
+const NORMAL_AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000];
+const VIP_AMOUNTS = [30000, 50000, 100000];
+let selected = null;
+const box = document.getElementById('amounts');
+if (sessionStorage.getItem('adminToken')) document.getElementById('adminNav').style.display = '';
+function amountBtn(a) {
+  const b = document.createElement('button');
+  b.dataset.amount = a;
+  b.innerHTML = '$' + a.toLocaleString() + '<small>' + (a <= 20 ? '一次到账' : '分 4 次 · 每次 24%') + '</small>';
+  b.onclick = () => select(a);
+  return b;
+}
+[['普通区', NORMAL_AMOUNTS], ['高级区', VIP_AMOUNTS]].forEach(([label, list]) => {
+  const h = document.createElement('div');
+  h.textContent = label;
+  h.style.cssText = 'grid-column: 1 / -1; color: var(--muted); font-size: 14px; letter-spacing: 2px; margin-top: 6px;';
+  box.appendChild(h);
+  list.forEach(a => box.appendChild(amountBtn(a)));
+});
+
+function select(a) {
+  selected = a;
+  document.querySelectorAll('#amounts button').forEach(b => b.classList.toggle('sel', +b.dataset.amount === a));
+  document.getElementById('formPanel').style.display = 'block';
+  document.getElementById('curAmount').textContent = '$' + a.toLocaleString();
+  document.getElementById('ruleText').textContent = a <= 20 ? '· 一次性核销完毕, 全额到账' : '· 分 4 次核销, 每天 1 次, 每次核销 25% 扣 4% 手续费, 实到 24% ($' + (a * 0.24).toLocaleString() + ' / 次), 4 天核销完';
+  document.getElementById('result').className = 'result';
+  document.getElementById('result').innerHTML = '';
+  document.getElementById('submitBtn').textContent = '立即核销';
+  document.getElementById('formPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function redeem() {
+  const no = document.getElementById('cardNo').value.trim();
+  const code = document.getElementById('cardCode').value.trim();
+  const res = document.getElementById('result');
+  if (!selected) { res.className = 'result err'; res.innerHTML = '请先选择核销金额'; return; }
+  if (!no || !code) { res.className = 'result err'; res.innerHTML = '请输入卡号和卡密'; return; }
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true; btn.textContent = '核销中...';
+  try {
+    const r = await fetch('/api/redeem', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-user-token': localStorage.getItem('userToken') || '' },
+      body: JSON.stringify({ no, code, amount: selected }),
+    });
+    const d = await r.json();
+    if (!d.ok) {
+      res.className = 'result err';
+      res.innerHTML = '<div class="big red">核销失败</div>' + d.error + (r.status === 401 ? ' <a href="profile.html" style="color:var(--gold)">去登录 / 注册</a>' : '');
+    } else {
+      res.className = 'result ok';
+      let dots = '';
+      if (selected >= 100) {
+        dots = '<div class="dots">' + [1, 2, 3, 4].map(i => `<span class="${i <= d.installment ? 'done' : ''}"></span>`).join('') + '</div>';
+      }
+      res.innerHTML =
+        `<div class="big">核销成功 · 到账 $${d.credited.toLocaleString()}</div>` +
+        dots +
+        `${d.installmentLabel}<br>` +
+        `卡面额 $${d.amount.toLocaleString()} · 累计到账 $${d.totalCredited.toLocaleString()} (${d.totalCreditedPct}%)<br>` +
+        `本次到账已进入钱包余额 · 当前余额 $${d.balance.toLocaleString()}<br>` +
+        (d.finished
+          ? '该卡已核销完毕 ✅'
+          : `还可继续核销 ${d.remainingInstallments} 次 · 下次可核销: ${d.nextAvailableAt ? new Date(d.nextAvailableAt).toLocaleString('zh-CN', { hour12: false }) : ''}`) +
+        (d.note ? `<br><span style="color:var(--muted);font-size:13px">${d.note}</span>` : '');
+      if (!d.finished) {
+        const next = d.nextAvailableAt ? new Date(d.nextAvailableAt).toLocaleString('zh-CN', { hour12: false }) : '';
+        btn.textContent = '下次可核销: ' + next;
+        btn.disabled = true;
+      } else {
+        btn.textContent = '已核销完毕';
+        btn.disabled = true;
+      }
+    }
+  } catch (e) {
+    res.className = 'result err';
+    res.innerHTML = '网络错误, 请稍后重试';
+  } finally {
+    if (!document.getElementById('submitBtn').disabled || !document.querySelector('#result.ok .big')) {
+      // 失败时恢复按钮; 成功未完成时保持"继续核销"文案
+      const ok = document.getElementById('result').classList.contains('ok');
+      btn.disabled = false;
+      if (!ok) btn.textContent = '立即核销';
+    }
+  }
+}
+
+// 支持 ?amount=100 直达
+const q = new URLSearchParams(location.search).get('amount');
+if (q && AMOUNTS.includes(+q)) select(+q);
+if (!localStorage.getItem('userToken')) document.getElementById('loginNotice').style.display = 'block';
+</script>
+</body>
+</html>

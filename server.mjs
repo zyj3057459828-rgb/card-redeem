@@ -1,0 +1,472 @@
+// 卡密核销系统 - 后端 (Node.js, 零依赖)
+// 启动: node server.mjs  (默认 http://localhost:3000)
+// 数据文件: ./data.json (卡片、核销记录、平台累计金额、管理员密码)
+
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const PORT = process.env.PORT || 3000;
+const DATA_FILE = path.join(__dirname, 'data.json');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+
+export const AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000, 30000, 50000, 100000];
+export const NORMAL_AMOUNTS = [2, 20, 100, 300, 500, 1000, 3000, 5000, 10000, 15000, 20000, 25000]; // 普通区
+export const VIP_AMOUNTS = [30000, 50000, 100000]; // 高级区
+// 100$ 及以上: 分 4 次核销, 每次到账 24% (4 次共 96%), 每天只能核销 1 次 (24 小时冷却, 按卡算)
+// 20$ 及以下: 一次性核销完毕, 到账 100%
+const INSTALLMENTS = 4;
+const INSTALLMENT_RATE = 0.24;
+const REDEEM_COOLDOWN = 24 * 3600 * 1000; // 24 小时
+
+// ---------- 数据 ----------
+function defaultData() {
+  return {
+    total: 8642150.00,          // 平台累计核销金额 (美元)
+    adminPassword: 'admin888',  // 后台密码, 可在 data.json 里改
+    cards: [],                  // {id,no,code,amount,status,redeemedCount,creditedTotal,createdAt}
+    records: [],                // {id,cardNo,amount,installment,credited,at,username}
+    feed: [],                   // 首页动态: {cardNoMasked,amount,credited,at}
+    users: [],                  // {id,username,pwHash,pwSalt,fundHash,fundSalt,inviteCode,invitedBy,balance,totalRedeemed,walletAddress,createdAt}
+    withdrawals: [],            // {id,username,amount,address,status,at,completedAt}
+  };
+}
+
+let data;
+try {
+  data = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+  data.users ||= [];
+  data.withdrawals ||= [];
+  data.records.forEach((r) => { r.username ||= ''; });
+  data.cards.forEach((c) => { c.lastRedeemedAt ||= 0; });
+} catch {
+  data = defaultData();
+  // 种子动态: 最近一小时内的模拟核销, 让首页一打开就有内容
+  const now = Date.now();
+  for (let i = 0; i < 12; i++) {
+    const amt = AMOUNTS[Math.floor(Math.random() * AMOUNTS.length)];
+    data.feed.push({
+      cardNoMasked: maskNo(randomCardNo()),
+      amount: amt,
+      credited: amt <= 20 ? amt : Math.round(amt * INSTALLMENT_RATE * 100) / 100,
+      at: now - Math.floor(Math.random() * 3600) * 1000,
+    });
+  }
+  data.feed.sort((a, b) => b.at - a.at);
+  save();
+}
+
+function save() {
+  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+}
+
+// ---------- 平台累计金额: 每 2 秒随机增长, 平均约 10 万$/小时 ----------
+// 每 2 秒加 20~90$, 均值 55$ -> 55 * 1800 = 99,000$/小时
+setInterval(() => {
+  data.total += 20 + Math.random() * 70;
+  save();
+}, 2000);
+
+// 动态区每 45~90 秒补一条模拟核销, 保持首页一直有新动态
+function scheduleFeedTick() {
+  setTimeout(() => {
+    const amt = AMOUNTS[Math.floor(Math.random() * AMOUNTS.length)];
+    data.feed.unshift({
+      cardNoMasked: maskNo(randomCardNo()),
+      amount: amt,
+      credited: amt <= 20 ? amt : Math.round(amt * INSTALLMENT_RATE * 100) / 100,
+      at: Date.now(),
+    });
+    data.feed = data.feed.slice(0, 30);
+    save();
+    scheduleFeedTick();
+  }, 45000 + Math.random() * 45000);
+}
+scheduleFeedTick();
+
+// ---------- 工具 ----------
+function randomCardNo() {
+  // 卡号: SW-XXXX-XXXX-XXXX (数字)
+  const g = () => String(crypto.randomInt(0, 10000)).padStart(4, '0');
+  return `SW-${g()}-${g()}-${g()}`;
+}
+function randomCardCode() {
+  // 卡密: 16 位大写字母+数字, 每 4 位一组
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 去掉易混淆的 I O 0 1
+  let s = '';
+  for (let i = 0; i < 16; i++) s += chars[crypto.randomInt(0, chars.length)];
+  return s.match(/.{1,4}/g).join('-');
+}
+function maskNo(no) {
+  const d = no.replace(/[^0-9A-Z]/gi, '');
+  return d.slice(0, 4) + ' **** **** ' + d.slice(-4);
+}
+function norm(s) {
+  return String(s || '').toUpperCase().replace(/[\s-]/g, '');
+}
+function money(n) {
+  return Math.round(n * 100) / 100;
+}
+function sendJson(res, code, obj) {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(obj));
+}
+function readBody(req) {
+  return new Promise((resolve) => {
+    let buf = '';
+    req.on('data', (c) => (buf += c));
+    req.on('end', () => {
+      try { resolve(JSON.parse(buf || '{}')); } catch { resolve({}); }
+    });
+  });
+}
+
+const tokens = new Map(); // token -> { exp, userId? } (无 userId = 后台 token)
+const ADMIN_TOKEN_TTL = 24 * 3600 * 1000;
+const USER_TOKEN_TTL = 30 * 24 * 3600 * 1000;
+
+// ---------- 密码 (加盐 SHA-256, 不存明文) ----------
+function hashPw(pw, salt) {
+  return crypto.createHash('sha256').update(salt + ':' + pw).digest('hex');
+}
+function newSalt() { return crypto.randomBytes(16).toString('hex'); }
+function newInviteCode() {
+  const used = new Set(data.users.map((u) => u.inviteCode));
+  let code;
+  do { code = String(crypto.randomInt(100000, 1000000)); } while (used.has(code));
+  return code;
+}
+function userFromToken(req) {
+  const t = req.headers['x-user-token'] || '';
+  const s = tokens.get(t);
+  if (!s || !s.userId || s.exp < Date.now()) return null;
+  return data.users.find((u) => u.id === s.userId) || null;
+}
+function todayStr(ts = Date.now()) {
+  return new Date(ts).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' });
+}
+
+// ---------- 路由 ----------
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const p = url.pathname;
+
+  // 后台鉴权 (必须放在所有用到它的路由前面)
+  const authed = () => {
+    const t = url.searchParams.get('token') || req.headers['x-admin-token'];
+    const s = tokens.get(t);
+    return s && !s.userId && s.exp > Date.now();
+  };
+
+  // 静态文件
+  if (req.method === 'GET' && (p === '/' || p.endsWith('.html') || p.endsWith('.css') || p.endsWith('.js'))) {
+    const file = p === '/' ? 'index.html' : p.slice(1);
+    const fp = path.join(PUBLIC_DIR, file);
+    if (!fp.startsWith(PUBLIC_DIR) || !fs.existsSync(fp)) {
+      res.writeHead(404); return res.end('Not found');
+    }
+    const type = fp.endsWith('.css') ? 'text/css' : fp.endsWith('.js') ? 'application/javascript' : 'text/html; charset=utf-8';
+    res.writeHead(200, { 'Content-Type': type });
+    return fs.createReadStream(fp).pipe(res);
+  }
+
+  // 首页数据: 平台累计 + 每小时速率 + 最近动态
+  if (req.method === 'GET' && p === '/api/stats') {
+    return sendJson(res, 200, {
+      total: money(data.total),
+      ratePerHour: 100000,
+      feed: data.feed.slice(0, 12),
+      redeemedCards: data.cards.filter((c) => c.status !== 'unused').length,
+      totalCards: data.cards.length,
+    });
+  }
+
+  // 核销 (需登录, 到账进用户钱包余额)
+  if (req.method === 'POST' && p === '/api/redeem') {
+    const body = await readBody(req);
+    const user = userFromToken(req) || (body.token ? (() => { const s = tokens.get(body.token); return s && s.userId && s.exp > Date.now() ? data.users.find((u) => u.id === s.userId) : null; })() : null);
+    if (!user) return sendJson(res, 401, { ok: false, error: '请先登录后再核销' });
+    const { no, code, amount } = body;
+    const amt = Number(amount);
+    if (!AMOUNTS.includes(amt)) return sendJson(res, 400, { ok: false, error: '金额不在核销档位内' });
+    const card = data.cards.find((c) => norm(c.no) === norm(no));
+    if (!card) return sendJson(res, 404, { ok: false, error: '卡号不存在, 请检查后重试' });
+    if (norm(card.code) !== norm(code)) return sendJson(res, 400, { ok: false, error: '卡密错误, 请检查后重试' });
+    if (card.amount !== amt) return sendJson(res, 400, { ok: false, error: `该卡面额为 $${card.amount}, 请选择 $${card.amount} 档位核销` });
+    if (card.status === 'used') return sendJson(res, 400, { ok: false, error: '该卡已核销完毕, 无法再次核销' });
+    // 100$ 以上: 同一张卡 24 小时内只能核销一次
+    if (amt >= 100 && card.lastRedeemedAt && Date.now() - card.lastRedeemedAt < REDEEM_COOLDOWN) {
+      const next = card.lastRedeemedAt + REDEEM_COOLDOWN;
+      return sendJson(res, 400, {
+        ok: false,
+        error: `该卡 24 小时内只能核销一次, 下次可核销: ${new Date(next).toLocaleString('zh-CN', { hour12: false })}`,
+        nextAvailableAt: next,
+      });
+    }
+
+    let credited, installment, installmentLabel;
+    if (amt <= 20) {
+      credited = amt;
+      installment = 1;
+      installmentLabel = '一次性核销完毕';
+      card.status = 'used';
+      card.redeemedCount = 1;
+    } else {
+      credited = money(amt * INSTALLMENT_RATE);
+      installment = card.redeemedCount + 1;
+      installmentLabel = `第 ${installment} / ${INSTALLMENTS} 次核销`;
+      card.redeemedCount = installment;
+      card.status = installment >= INSTALLMENTS ? 'used' : 'partial';
+    }
+    card.creditedTotal = money((card.creditedTotal || 0) + credited);
+    card.lastRedeemedAt = Date.now();
+    data.total = money(data.total + credited);
+    // 到账进用户钱包余额
+    user.balance = money(user.balance + credited);
+    user.totalRedeemed = money(user.totalRedeemed + credited);
+    const rec = { id: crypto.randomUUID(), cardNo: card.no, amount: amt, installment, credited, at: Date.now(), username: user.username };
+    data.records.unshift(rec);
+    data.feed.unshift({ cardNoMasked: maskNo(card.no), amount: amt, credited, at: Date.now() });
+    data.feed = data.feed.slice(0, 30);
+    save();
+
+    return sendJson(res, 200, {
+      ok: true,
+      amount: amt,
+      credited,
+      installment,
+      installmentLabel,
+      totalCredited: card.creditedTotal,
+      totalCreditedPct: money((card.creditedTotal / amt) * 100),
+      remainingInstallments: card.status === 'used' ? 0 : INSTALLMENTS - card.redeemedCount,
+      finished: card.status === 'used',
+      balance: user.balance,
+      nextAvailableAt: card.status === 'used' ? null : Date.now() + REDEEM_COOLDOWN,
+      // 100$ 以上 4 次共到账 96%: 每次核销面额的 25%, 扣 4% 手续费, 实到 24% (与 superwin 规则一致, 用户 2026-12-07 拍板剩 4% 当手续费)
+      note: amt >= 100 ? '每次核销 25%, 扣 4% 手续费, 实到 24%, 4 次共到账 96%' : null,
+    });
+  }
+
+  // ---------- 用户账号 ----------
+  // 注册
+  if (req.method === 'POST' && p === '/api/auth/register') {
+    const { username, password, inviteCode } = await readBody(req);
+    const name = String(username || '').trim();
+    if (!/^[A-Za-z0-9_\u4e00-\u9fa5]{3,20}$/.test(name)) return sendJson(res, 400, { ok: false, error: '用户名 3-20 位, 字母/数字/下划线/中文' });
+    if (!password || password.length < 6) return sendJson(res, 400, { ok: false, error: '密码至少 6 位' });
+    if (data.users.some((u) => u.username.toLowerCase() === name.toLowerCase())) return sendJson(res, 400, { ok: false, error: '用户名已被注册' });
+    let inviter = null;
+    if (inviteCode) {
+      inviter = data.users.find((u) => u.inviteCode === String(inviteCode).trim());
+      if (!inviter) return sendJson(res, 400, { ok: false, error: '邀请码不存在' });
+    }
+    const salt = newSalt();
+    const fundSalt = newSalt();
+    const user = {
+      id: crypto.randomUUID(), username: name,
+      pwHash: hashPw(password, salt), pwSalt: salt,
+      fundHash: hashPw('666666', fundSalt), fundSalt, // 资金密码默认 666666
+      inviteCode: newInviteCode(), invitedBy: inviter ? inviter.username : '',
+      balance: 0, totalRedeemed: 0, walletAddress: '', createdAt: Date.now(),
+    };
+    data.users.push(user);
+    save();
+    const token = crypto.randomBytes(24).toString('hex');
+    tokens.set(token, { exp: Date.now() + USER_TOKEN_TTL, userId: user.id });
+    return sendJson(res, 200, { ok: true, token, username: name, inviteCode: user.inviteCode });
+  }
+
+  // 登录
+  if (req.method === 'POST' && p === '/api/auth/login') {
+    const { username, password } = await readBody(req);
+    const user = data.users.find((u) => u.username.toLowerCase() === String(username || '').trim().toLowerCase());
+    if (!user || hashPw(password || '', user.pwSalt) !== user.pwHash) return sendJson(res, 401, { ok: false, error: '用户名或密码错误' });
+    const token = crypto.randomBytes(24).toString('hex');
+    tokens.set(token, { exp: Date.now() + USER_TOKEN_TTL, userId: user.id });
+    return sendJson(res, 200, { ok: true, token, username: user.username });
+  }
+
+  // 我的信息
+  if (req.method === 'GET' && p === '/api/me') {
+    const user = userFromToken(req);
+    if (!user) return sendJson(res, 401, { ok: false, error: '请先登录' });
+    return sendJson(res, 200, {
+      ok: true,
+      username: user.username,
+      inviteCode: user.inviteCode,
+      invitedBy: user.invitedBy,
+      invitedCount: data.users.filter((u) => u.invitedBy === user.username).length,
+      balance: user.balance,
+      totalRedeemed: user.totalRedeemed,
+      walletAddress: user.walletAddress,
+      totalWithdrawn: money(data.withdrawals.filter((w) => w.username === user.username && w.status === 'completed').reduce((s, w) => s + w.amount, 0)),
+    });
+  }
+
+  // 绑定 / 修改钱包地址 (TRC20)
+  if (req.method === 'POST' && p === '/api/me/wallet') {
+    const user = userFromToken(req);
+    if (!user) return sendJson(res, 401, { ok: false, error: '请先登录' });
+    const { address } = await readBody(req);
+    const addr = String(address || '').trim();
+    // TRC20 地址: T 开头, 33-34 位 base58 (标准是 34 位; superwin 上显示的那串是 33 位, 也放行, 用户自己核对)
+    if (!/^T[1-9A-HJ-NP-Za-km-z]{32,33}$/.test(addr)) return sendJson(res, 400, { ok: false, error: '钱包地址格式不对, 应为 TRC20 地址 (T 开头, 33-34 位)' });
+    user.walletAddress = addr;
+    save();
+    return sendJson(res, 200, { ok: true, walletAddress: addr });
+  }
+
+  // 修改资金密码
+  if (req.method === 'POST' && p === '/api/me/fund-password') {
+    const user = userFromToken(req);
+    if (!user) return sendJson(res, 401, { ok: false, error: '请先登录' });
+    const { oldPassword, newPassword } = await readBody(req);
+    if (hashPw(oldPassword || '', user.fundSalt) !== user.fundHash) return sendJson(res, 400, { ok: false, error: '旧资金密码错误 (默认 666666)' });
+    if (!newPassword || newPassword.length < 6 || !/^\d{6,}$/.test(newPassword)) return sendJson(res, 400, { ok: false, error: '新资金密码至少 6 位数字' });
+    user.fundSalt = newSalt();
+    user.fundHash = hashPw(newPassword, user.fundSalt);
+    save();
+    return sendJson(res, 200, { ok: true });
+  }
+
+  // 提现: 每天只能提一次, 24 小时内到账 (后台确认后标记已到账)
+  if (req.method === 'POST' && p === '/api/me/withdraw') {
+    const user = userFromToken(req);
+    if (!user) return sendJson(res, 401, { ok: false, error: '请先登录' });
+    const { amount, fundPassword } = await readBody(req);
+    if (hashPw(fundPassword || '', user.fundSalt) !== user.fundHash) return sendJson(res, 400, { ok: false, error: '资金密码错误' });
+    if (!user.walletAddress) return sendJson(res, 400, { ok: false, error: '请先绑定钱包地址' });
+    const amt = money(Number(amount));
+    if (!amt || amt <= 0) return sendJson(res, 400, { ok: false, error: '请输入提现金额' });
+    if (amt > user.balance) return sendJson(res, 400, { ok: false, error: '余额不足' });
+    const today = todayStr();
+    if (data.withdrawals.some((w) => w.username === user.username && todayStr(w.at) === today)) {
+      return sendJson(res, 400, { ok: false, error: '每天只能提现一次, 今天已提过' });
+    }
+    user.balance = money(user.balance - amt);
+    const wd = { id: crypto.randomUUID(), username: user.username, amount: amt, address: user.walletAddress, status: 'pending', at: Date.now(), completedAt: null };
+    data.withdrawals.unshift(wd);
+    save();
+    return sendJson(res, 200, { ok: true, balance: user.balance, withdrawal: wd, note: '提现申请已提交, 24 小时内到账' });
+  }
+
+  // 我的记录: 核销记录 + 提现记录
+  if (req.method === 'GET' && p === '/api/me/records') {
+    const user = userFromToken(req);
+    if (!user) return sendJson(res, 401, { ok: false, error: '请先登录' });
+    return sendJson(res, 200, {
+      ok: true,
+      redeems: data.records.filter((r) => r.username === user.username).slice(0, 100),
+      withdrawals: data.withdrawals.filter((w) => w.username === user.username).slice(0, 100),
+    });
+  }
+
+  // 后台: 用户列表 + 提现申请
+  if (req.method === 'GET' && p === '/api/admin/users') {
+    if (!authed()) return sendJson(res, 401, { ok: false, error: '请先登录后台' });
+    return sendJson(res, 200, {
+      ok: true,
+      users: data.users.map((u) => ({
+        username: u.username, inviteCode: u.inviteCode, invitedBy: u.invitedBy,
+        invitedCount: data.users.filter((x) => x.invitedBy === u.username).length,
+        balance: u.balance, totalRedeemed: u.totalRedeemed, walletAddress: u.walletAddress, createdAt: u.createdAt,
+      })),
+      withdrawals: data.withdrawals.slice(0, 100),
+      pendingWithdrawals: data.withdrawals.filter((w) => w.status === 'pending').length,
+    });
+  }
+
+  // 后台: 确认提现已到账
+  if (req.method === 'POST' && p === '/api/admin/withdrawal-complete') {
+    if (!authed()) return sendJson(res, 401, { ok: false, error: '请先登录后台' });
+    const { id } = await readBody(req);
+    const wd = data.withdrawals.find((w) => w.id === id);
+    if (!wd) return sendJson(res, 404, { ok: false, error: '找不到该提现申请' });
+    wd.status = 'completed';
+    wd.completedAt = Date.now();
+    save();
+    return sendJson(res, 200, { ok: true });
+  }
+
+  // 后台登录
+  if (req.method === 'POST' && p === '/api/admin/login') {
+    const { password } = await readBody(req);
+    if (password !== data.adminPassword) return sendJson(res, 401, { ok: false, error: '密码错误' });
+    const token = crypto.randomBytes(24).toString('hex');
+    tokens.set(token, { exp: Date.now() + ADMIN_TOKEN_TTL });
+    return sendJson(res, 200, { ok: true, token });
+  }
+
+  // 批量生成卡
+  if (req.method === 'POST' && p === '/api/admin/generate') {
+    if (!authed()) return sendJson(res, 401, { ok: false, error: '请先登录后台' });
+    const { amount, count } = await readBody(req);
+    const amt = Number(amount);
+    const n = Math.min(Math.max(parseInt(count) || 1, 1), 500);
+    if (!AMOUNTS.includes(amt)) return sendJson(res, 400, { ok: false, error: '金额不在档位内' });
+    const made = [];
+    const existing = new Set(data.cards.map((c) => norm(c.no)));
+    for (let i = 0; i < n; i++) {
+      let no;
+      do { no = randomCardNo(); } while (existing.has(norm(no)));
+      existing.add(norm(no));
+      const card = { id: crypto.randomUUID(), no, code: randomCardCode(), amount: amt, status: 'unused', redeemedCount: 0, creditedTotal: 0, lastRedeemedAt: 0, createdAt: Date.now() };
+      data.cards.unshift(card);
+      made.push(card);
+    }
+    save();
+    return sendJson(res, 200, { ok: true, cards: made });
+  }
+
+  // 批量导入已有的卡 (每行: 卡号,卡密,金额 或 卡号 卡密 金额)
+  if (req.method === 'POST' && p === '/api/admin/import') {
+    if (!authed()) return sendJson(res, 401, { ok: false, error: '请先登录后台' });
+    const { text } = await readBody(req);
+    const lines = String(text || '').split('\n').map((l) => l.trim()).filter(Boolean);
+    const existing = new Set(data.cards.map((c) => norm(c.no)));
+    const imported = [];
+    const errors = [];
+    for (const line of lines) {
+      const parts = line.split(/[,\t ]+/).filter(Boolean);
+      if (parts.length < 3) { errors.push(line); continue; }
+      const [no, code, amtRaw] = parts;
+      const amt = Number(amtRaw);
+      if (!AMOUNTS.includes(amt) || existing.has(norm(no))) { errors.push(line); continue; }
+      existing.add(norm(no));
+      const card = { id: crypto.randomUUID(), no: no.toUpperCase(), code: code.toUpperCase(), amount: amt, status: 'unused', redeemedCount: 0, creditedTotal: 0, lastRedeemedAt: 0, createdAt: Date.now() };
+      data.cards.unshift(card);
+      imported.push(card);
+    }
+    save();
+    return sendJson(res, 200, { ok: true, imported: imported.length, failed: errors.length, errors });
+  }
+
+  // 卡列表 + 核销记录
+  if (req.method === 'GET' && p === '/api/admin/cards') {
+    if (!authed()) return sendJson(res, 401, { ok: false, error: '请先登录后台' });
+    const q = (url.searchParams.get('q') || '').toLowerCase();
+    let list = data.cards;
+    if (q) list = list.filter((c) => c.no.toLowerCase().includes(q) || c.code.toLowerCase().includes(q));
+    return sendJson(res, 200, {
+      ok: true,
+      total: data.cards.length,
+      unused: data.cards.filter((c) => c.status === 'unused').length,
+      partial: data.cards.filter((c) => c.status === 'partial').length,
+      used: data.cards.filter((c) => c.status === 'used').length,
+      cards: list.slice(0, 300),
+      records: data.records.slice(0, 100),
+    });
+  }
+
+  res.writeHead(404);
+  res.end('Not found');
+});
+
+server.listen(PORT, () => {
+  console.log(`卡密核销系统已启动: http://localhost:${PORT}`);
+  console.log(`核销页: http://localhost:${PORT}/redeem.html`);
+  console.log(`后台: http://localhost:${PORT}/admin.html (默认密码 admin888)`);
+});

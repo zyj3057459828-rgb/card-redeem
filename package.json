@@ -1,0 +1,1 @@
+{"description":"卡密核销系统: 首页累计金额、核销、钱包提现、记录、邀请码、后台卡号卡密生成器","engines":{"node":">=18"},"name":"card-redeem","scripts":{"start":"node server.mjs"},"type":"module","version":"1.0.0"}
