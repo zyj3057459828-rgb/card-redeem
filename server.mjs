@@ -235,15 +235,17 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    let credited, installment, installmentLabel;
+    let credited, gross, installment, installmentLabel;
     if (amt <= 20) {
       credited = money(amt * 0.96); // 一次性核销完毕, 扣 4% 手续费, 实到 96%
+      gross = amt;
       installment = 1;
       installmentLabel = '一次性核销完毕';
       card.status = 'used';
       card.redeemedCount = 1;
     } else {
       credited = money(amt * INSTALLMENT_RATE);
+      gross = money(amt * 0.25); // 每期核销毛金额 = 面额的 25%
       installment = card.redeemedCount + 1;
       installmentLabel = `第 ${installment} / ${INSTALLMENTS} 次核销`;
       card.redeemedCount = installment;
@@ -255,11 +257,11 @@ const server = http.createServer(async (req, res) => {
     // 到账进用户钱包余额
     user.balance = money(user.balance + credited);
     user.totalRedeemed = money(user.totalRedeemed + credited);
-    // 代理分成: 邀请人是代理时, 拿被邀请客户每次实际到账金额的 2%, 直接进代理钱包余额 (可提现)
+    // 代理分成: 代理和平台平分 4% 手续费 (各拿 2%): 邀请人是代理时, 拿被邀请客户每次核销毛金额的 2%, 直接进代理钱包余额 (可提现)
     if (user.invitedBy) {
       const agent = data.users.find((u) => u.username === user.invitedBy);
       if (agent && agent.isAgent) {
-        const commission = money(credited * 0.02);
+        const commission = money(gross * 0.02);
         agent.commissionTotal = money((agent.commissionTotal || 0) + commission);
         agent.balance = money(agent.balance + commission);
       }
