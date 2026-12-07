@@ -66,7 +66,7 @@ try {
 // 管理员账号: 用户名 admin, 密码取 data.adminPassword (默认 admin888, 改 data.json 后重启即生效)
 // 只有管理员账号能看到后台; 普通注册用户看不到后台入口, 也进不去 /admin.html
 data.adminPassword ||= 'admin888';
-data.users.forEach((u) => { u.isAdmin ||= false; u.banned ||= false; });
+data.users.forEach((u) => { u.isAdmin ||= false; u.banned ||= false; u.isAgent ||= false; u.commissionTotal ||= 0; });
 let adminUser = data.users.find((u) => u.username === 'admin');
 if (!adminUser) {
   const salt = newSalt();
@@ -76,7 +76,7 @@ if (!adminUser) {
     pwHash: hashPw(data.adminPassword, salt), pwSalt: salt,
     fundHash: hashPw('666666', fundSalt), fundSalt,
     inviteCode: newInviteCode(), invitedBy: '',
-    balance: 0, totalRedeemed: 0, walletAddress: '', createdAt: Date.now(), isAdmin: true, banned: false,
+    balance: 0, totalRedeemed: 0, walletAddress: '', createdAt: Date.now(), isAdmin: true, banned: false, isAgent: false, commissionTotal: 0,
   };
   data.users.push(adminUser);
   save();
@@ -255,6 +255,15 @@ const server = http.createServer(async (req, res) => {
     // 到账进用户钱包余额
     user.balance = money(user.balance + credited);
     user.totalRedeemed = money(user.totalRedeemed + credited);
+    // 代理分成: 邀请人是代理时, 拿被邀请客户每次实际到账金额的 2%, 直接进代理钱包余额 (可提现)
+    if (user.invitedBy) {
+      const agent = data.users.find((u) => u.username === user.invitedBy);
+      if (agent && agent.isAgent) {
+        const commission = money(credited * 0.02);
+        agent.commissionTotal = money((agent.commissionTotal || 0) + commission);
+        agent.balance = money(agent.balance + commission);
+      }
+    }
     const rec = { id: crypto.randomUUID(), cardNo: card.no, amount: amt, installment, credited, at: Date.now(), username: user.username };
     data.records.unshift(rec);
     data.feed.unshift({ cardNoMasked: maskNo(card.no), amount: amt, credited, at: Date.now() });
@@ -298,7 +307,7 @@ const server = http.createServer(async (req, res) => {
       id: crypto.randomUUID(), username: name,
       pwHash: hashPw(password, salt), pwSalt: salt,
       fundHash: hashPw('666666', fundSalt), fundSalt, // 资金密码默认 666666
-      inviteCode: newInviteCode(), invitedBy: inviter ? inviter.username : '', isAdmin: false, banned: false,
+      inviteCode: newInviteCode(), invitedBy: inviter ? inviter.username : '', isAdmin: false, banned: false, isAgent: false, commissionTotal: 0,
       balance: 0, totalRedeemed: 0, walletAddress: '', createdAt: Date.now(),
     };
     data.users.push(user);
@@ -333,6 +342,7 @@ const server = http.createServer(async (req, res) => {
       invitedCount: data.users.filter((u) => u.invitedBy === user.username).length,
       balance: user.balance,
       totalRedeemed: user.totalRedeemed,
+      commissionTotal: money(user.commissionTotal || 0),
       walletAddress: user.walletAddress,
       totalWithdrawn: money(data.withdrawals.filter((w) => w.username === user.username && w.status === 'completed').reduce((s, w) => s + w.amount, 0)),
     });
@@ -405,7 +415,7 @@ const server = http.createServer(async (req, res) => {
       users: data.users.map((u) => ({
         username: u.username, inviteCode: u.inviteCode, invitedBy: u.invitedBy,
         invitedCount: data.users.filter((x) => x.invitedBy === u.username).length,
-        balance: u.balance, totalRedeemed: u.totalRedeemed, walletAddress: u.walletAddress, createdAt: u.createdAt, banned: !!u.banned,
+        balance: u.balance, totalRedeemed: u.totalRedeemed, walletAddress: u.walletAddress, createdAt: u.createdAt, banned: !!u.banned, isAgent: !!u.isAgent, commissionTotal: money(u.commissionTotal || 0),
       })),
       withdrawals: data.withdrawals.slice(0, 100),
       pendingWithdrawals: data.withdrawals.filter((w) => w.status === 'pending').length,
@@ -425,6 +435,17 @@ const server = http.createServer(async (req, res) => {
     }
     save();
     return sendJson(res, 200, { ok: true, banned: target.banned });
+  }
+
+  // 后台: 设为代理 / 取消代理 (只有开通代理的人才能拿分成)
+  if (req.method === 'POST' && p === '/api/admin/agent') {
+    if (!authed()) return sendJson(res, 401, { ok: false, error: '请先登录后台' });
+    const { username, isAgent } = await readBody(req);
+    const target = data.users.find((u) => u.username === username);
+    if (!target) return sendJson(res, 404, { ok: false, error: '用户不存在' });
+    target.isAgent = !!isAgent;
+    save();
+    return sendJson(res, 200, { ok: true, isAgent: target.isAgent });
   }
 
   // 后台: 确认提现已到账

@@ -47,7 +47,7 @@
       <div class="stat"><div class="n" id="meBalance">$0.00</div><div class="t">钱包余额 (USDT)</div></div>
       <div class="stat"><div class="n" id="meRedeemed">$0.00</div><div class="t">累计已核销</div></div>
       <div class="stat"><div class="n" id="meWithdrawn">$0.00</div><div class="t">累计已提现</div></div>
-      <div class="stat"><div class="n" id="meInvited">0</div><div class="t">我邀请的人</div></div>
+      <div class="stat"><div class="n" id="meCommission">$0.00</div><div class="t">分成金额 (USDT)</div></div>
     </div>
 
     <div class="panel">
@@ -132,7 +132,7 @@ async function loadMe() {
   $('meBalance').textContent = money(d.balance);
   $('meRedeemed').textContent = money(d.totalRedeemed);
   $('meWithdrawn').textContent = money(d.totalWithdrawn);
-  $('meInvited').textContent = d.invitedCount;
+  $('meCommission').textContent = money(d.commissionTotal || 0);
   $('meInviteCode').textContent = d.inviteCode;
   $('walletAddr').value = d.walletAddress || '';
   $('invitedByLine').textContent = d.invitedBy ? '我是通过邀请码注册的, 邀请人: ' + d.invitedBy : '';
