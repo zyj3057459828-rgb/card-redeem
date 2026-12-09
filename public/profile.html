@@ -72,8 +72,8 @@
 
     <div class="panel">
       <h2 data-i18n="profile.wdTitle">提现</h2>
-      <div class="sub" data-i18n="profile.wdSub">每天只能提现一次, 24 小时内到账 · 提现金额不能超过钱包余额</div>
-      <div class="field"><label data-i18n="profile.wdAmountLabel">提现金额 (USDT)</label><input id="wdAmount" type="number" min="0" step="0.01" data-i18n-ph="profile.wdAmountPh" placeholder="输入提现金额"></div>
+      <div class="sub" data-i18n="profile.wdSub">最低提现 20U · 每天只能提现一次, 24 小时内到账 · 提现金额不能超过钱包余额</div>
+      <div class="field"><label data-i18n="profile.wdAmountLabel">提现金额 (USDT)</label><input id="wdAmount" type="number" min="20" step="0.01" data-i18n-ph="profile.wdAmountPh" placeholder="输入提现金额"></div>
       <div class="field"><label data-i18n="profile.wdFundLabel">资金密码</label><input id="wdFundPass" type="password" data-i18n-ph="profile.wdFundPh" placeholder="默认资金密码 666666"></div>
       <button class="btn" onclick="withdraw()" data-i18n="profile.wdBtn">提交提现</button>
       <div class="result" id="wdResult"></div>
