@@ -207,6 +207,7 @@ const MSG = {
   wrongFundPw: { zh: '资金密码错误', en: 'Wrong fund password' },
   bindWalletFirst: { zh: '请先绑定钱包地址', en: 'Please bind a wallet address first' },
   enterAmount: { zh: '请输入提现金额', en: 'Please enter a withdrawal amount' },
+  minWithdrawal: { zh: '最低提现金额为 20U', en: 'Minimum withdrawal amount is 20 USDT' },
   insufficientBalance: { zh: '余额不足', en: 'Insufficient balance' },
   withdrawOncePerDay: { zh: '每天只能提现一次, 今天已提过', en: 'You can only withdraw once a day. You have already withdrawn today' },
   withdrawSubmitted: { zh: '提现申请已提交, 24 小时内到账', en: 'Withdrawal request submitted. It will arrive within 24 hours' },
@@ -450,6 +451,7 @@ const server = http.createServer(async (req, res) => {
     if (!user.walletAddress) return sendJson(res, 400, { ok: false, error: msg(lang, 'bindWalletFirst') });
     const amt = money(Number(amount));
     if (!amt || amt <= 0) return sendJson(res, 400, { ok: false, error: msg(lang, 'enterAmount') });
+    if (Number(amount) < 20) return sendJson(res, 400, { ok: false, error: msg(lang, 'minWithdrawal') });
     if (amt > user.balance) return sendJson(res, 400, { ok: false, error: msg(lang, 'insufficientBalance') });
     const today = todayStr();
     if (data.withdrawals.some((w) => w.username === user.username && todayStr(w.at) === today)) {
